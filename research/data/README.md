@@ -9,6 +9,9 @@
 
 **Licence of `faults.csv`:** CC BY-SA 4.0, as for the GEM database.
 
+**Corrupt terrain:** `dataset.csv` still contains 12 landslides with impossible terrain values. `load_dataset()` in `train.py` leaves them out,
+and they are not in `faults.csv`.
+
 **Units and gaps in `faults.csv`:** all columns are in km, and distances are capped at 500 km. The GEM database does not cover the Malay
 Archipelago, Madagascar, Canada and a few other regions, so distances there are too large.
 

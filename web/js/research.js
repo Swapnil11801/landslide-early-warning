@@ -37,6 +37,7 @@ const wet = R.metrics["Infinite slope: soil wetness only"], pfm = R.metrics["Inf
 const V1 = "Gradient boosting (v1.0, rainfall unconstrained)", v1 = R.metrics[V1];
 const lr = R.metrics["Logistic regression (all features)"];
 const RC = R.rain_consistency["v1.0"];
+const RP = R.repeated_cv;
 const mm = (v) => v.split(".").slice(0, 2).join(".");
 const topImp = R.importance.slice(0, 3).map((d) => d.label.replace(/ \(.*\)/, "").toLowerCase());
 
@@ -111,7 +112,9 @@ function draw() {
   <p><b>Terrain.</b> We used the AWS Terrain Tiles global elevation model (a fusion of SRTM, Copernicus and national
   DEMs) at zoom 11, about 76 m per pixel at the equator. From it we derived elevation, slope at the point
   (Horn, 1981), mean and 90th-percentile slope within 1 km, and local relief (maximum minus minimum
-  elevation) within 2 km. Neighbourhood statistics are used because catalogue locations are uncertain by up to 5 km.</p>
+  elevation) within 2 km. Neighbourhood statistics are used because catalogue locations are uncertain by up to 5 km.
+  Some coastal tiles contain corrupt pixels that give impossible terrain, such as 14 km of relief within 2 km. We removed the ${R.n_dropped_terrain} landslides
+  affected (relief above 4,000 m or elevation below −450 m) with their controls, and the app warns when it meets such a tile.</p>
   <p><b>Rainfall.</b> Daily precipitation for the 30 days ending on the event day came from ERA5 reanalysis
   (Hersbach et al., 2020) via the Open-Meteo API. The features are rain on the day and 3-, 7- and
   30-day totals. We also included the <i>antecedent</i> total for days 8–30, a proxy for soil wetness.</p>
@@ -268,6 +271,7 @@ function draw() {
       water table rather than site investigations or a full unsaturated-flow model.</li>
     <li><b>Missing predictors.</b> Lithology, groundwater depth, soil depth, land cover, deforestation, road cuts and earthquakes are not included.
       Active faults were tested (§4.6), but bedding, joints and minor faults are not in any global dataset.</li>
+    <li><b>Extremes.</b> A tree model cannot extrapolate. Beyond the rainfall or terrain seen in training, its score stops responding, and the app shows a note.</li>
     <li><b>Monotonic rainfall.</b> The constraint is a physical assumption. It cannot represent sites where past storms have already removed the loose soil.</li>
     <li><b>Not operational.</b> This is a research prototype and must not replace official warnings.</li>
   </ul>
@@ -341,7 +345,15 @@ function resultsText() {
     0–300 mm of rain to each case, as the app's what-if slider does, its score fell at some point in ${(RC.share_score_falls * 100).toFixed(1)}% of cases
     (median largest fall ${f2(RC.median_largest_fall)}), and the risk level dropped in ${pct(RC.share_band_falls)}. With the constraint this
     never happens, and accuracy did not suffer: AUC ${f3(main.roc_auc)} against ${f3(v1.roc_auc)}. That difference is
-    ${v1.diff_vs_main_ci[0] > 0 ? "significant" : "not significant"} (95% CI ${signed(v1.diff_vs_main_ci[0])} to ${signed(v1.diff_vs_main_ci[1])}), so the benefit is consistency, not accuracy.`;
+    ${v1.diff_vs_main_ci[0] > 0 ? "significant" : "not significant"} (95% CI ${signed(v1.diff_vs_main_ci[0])} to ${signed(v1.diff_vs_main_ci[1])}), so the benefit is consistency, not accuracy.</p>
+    <p><b>Does the result depend on the split?</b> We repeated the spatial cross-validation with ${RP.repeats} random assignments of blocks to folds.
+    The AUC averaged ${f3(RP.models[MAIN].mean)} (range ${f3(RP.models[MAIN].min)}–${f3(RP.models[MAIN].max)}). Logistic regression averaged
+    ${f3(RP.models["Logistic regression (all features)"].mean)} and was lower in ${RP.models["Logistic regression (all features)"].main_better_in} of ${RP.repeats} splits.
+    The splits share the same data, so this shows stability and is not an independent test.</p>
+    <p><b>Does it work equally well everywhere?</b> Performance was similar across regions, and the intervals overlap:</p>
+    <div class="table-wrap"><table><thead><tr><th>Region</th><th class="num">Landslides</th><th class="num">ROC-AUC (95% CI)</th></tr></thead>
+    <tbody>${Object.entries(R.regions).map(([k, m]) => `<tr><td>${k}</td><td class="num">${m.landslides}</td><td class="num">${f2(m.roc_auc)} <span class="tiny">(${f2(m.ci[0])}–${f2(m.ci[1])})</span></td></tr>`).join("")}</tbody></table></div>
+    <p class="tiny">The catalogue does not record a country for ${R.regions["Country not recorded"].landslides} of the sampled landslides.`;
 }
 
 function extraRows(res) {
@@ -357,7 +369,7 @@ function extraText() {
     Landslides were no closer to a mapped active fault than their spatial controls (median ${d.landslide.toFixed(0)} and ${d.spatial_control.toFixed(0)} km).
     This does not mean that structure is unimportant. The database holds only faults active enough to matter for earthquakes, landslide positions are
     uncertain by up to 5 km, and the controls lie within 10–80 km, often in the same tectonic setting. Bedding, joints and local faults,
-    which control many failures, need local geological maps.`;
+    which control many failures, need local geological maps. ${X.covered_only.n_unknown_country} landslides have no recorded country, so a few outside the database may remain in the second test.`;
 }
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

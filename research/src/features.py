@@ -8,6 +8,17 @@ FEATURES = TERRAIN_FEATURES + RAIN_FEATURES
 # respond upwards (+1) to every rainfall feature. Terrain is unconstrained (0).
 MONOTONE = {f: 1 for f in RAIN_FEATURES}
 
+# Some elevation tiles hold corrupt pixels along coasts and at the date line, which produce impossible
+# terrain: relief of 7-14 km within 2 km of a point, or land far below the Dead Sea shore (-430 m).
+# Such points are left out of training, and the app warns about them (web/js/model.js).
+MAX_RELIEF_M = 4000.0
+MIN_ELEV_M = -450.0
+
+
+def terrain_is_plausible(relief_2km, elev):
+    return (relief_2km <= MAX_RELIEF_M) & (elev >= MIN_ELEV_M)
+
+
 LABELS = {
     "elev": "Elevation (m)",
     "slope": "Slope at point (°)",

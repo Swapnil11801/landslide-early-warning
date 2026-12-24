@@ -30,7 +30,7 @@ from sklearn.metrics import roc_auc_score
 
 sys.path.insert(0, os.path.dirname(__file__))
 from features import FEATURES, MONOTONE  # noqa: E402
-from train import DATA, WEB, bootstrap_auc, cross_validate, gbm, metrics, spatial_groups  # noqa: E402
+from train import DATA, WEB, bootstrap_auc, cross_validate, gbm, load_dataset, metrics, spatial_groups  # noqa: E402
 
 GEM_COMMIT = "56816508ad92fd6846dad1163b1c8c01376a2cd1"
 GEM_FILE = "geojson/gem_active_faults_harmonized.geojson"
@@ -115,8 +115,7 @@ def compare(df, sets):
 
 
 def main():
-    df = pd.read_csv(os.path.join(DATA, "dataset.csv"))
-    df = df[df.event_id.isin(df[df.label == 1].event_id)].reset_index(drop=True)
+    df, _ = load_dataset()
     df["id"] = df.id.astype(str)
     n_faults = add_faults(df)
     add_stores(df)
@@ -140,7 +139,8 @@ def main():
     covered_res = compare(covered, {k: sets[k] for k in ("Current model", "+ active faults")})
 
     med = df.groupby("kind").fault_km.median().round(1).to_dict()
-    res = {"results": main_res, "covered_only": {"n_landslides": int((covered.label == 1).sum()), "results": covered_res},
+    res = {"results": main_res, "covered_only": {"n_landslides": int((covered.label == 1).sum()),
+                                                    "n_unknown_country": int(df[df.label == 1].country.isna().sum()), "results": covered_res},
            "faults": {"n_faults": n_faults, "median_km": med, "commit": GEM_COMMIT[:7]}}
     json.dump(res, open(os.path.join(WEB, "extra_predictors.json"), "w"), indent=1)
     for title, r in (("all cases", main_res), ("countries covered by the fault database", covered_res)):

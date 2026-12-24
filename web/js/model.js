@@ -39,6 +39,15 @@ export function predict(feat) {
   return { p, band: band(p), contributions: contrib, base };
 }
 
+/** Is the elevation data physically possible here? Some coastal tiles hold corrupt pixels (see features.py). */
+export function terrainPlausible(t) {
+  const lim = MODEL.plausible;
+  return t.relief_2km <= lim.max_relief_m && t.elev >= lim.min_elev_m;
+}
+
+/** Features above the 99th percentile of the training data. A tree model stops responding out there. */
+export const beyondTraining = (feat) => MODEL.features.filter((f) => feat[f] > MODEL.p99[f]);
+
 export const BANDS = [
   { name: "Low", color: "var(--risk-0)" },
   { name: "Moderate", color: "var(--risk-1)" },

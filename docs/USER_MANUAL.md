@@ -10,7 +10,7 @@ For each point it combines three things:
 
 - **Terrain:** slope and relief, computed in your browser from global elevation tiles.
 - **Rainfall:** the past 40 days of daily rain plus the 7-day forecast, from Open-Meteo.
-- **Two models:** a machine-learning model trained on 1,097 real landslides from NASA's Global Landslide Catalog, and a physically based slope-stability (factor of safety) model.
+- **Two models:** a machine-learning model trained on 1,085 real landslides from NASA's Global Landslide Catalog, and a physically based slope-stability (factor of safety) model.
 
 ![How SlopeWatch works: elevation tiles and rainfall feed terrain and rain features, which feed the risk model and the slope-stability model](how-it-works.png)
 
@@ -67,9 +67,9 @@ The gauge shows the machine-learning model's risk index (0–100) for the select
 | Level | Index | Share of real landslides in this band during testing |
 | --- | --- | --- |
 | Low | 0–24 | 15% |
-| Moderate | 25–49 | 36% |
+| Moderate | 25–49 | 37% |
 | High | 50–74 | 59% |
-| Very high | 75–100 | 79% |
+| Very high | 75–100 | 72% |
 
 The index is a **relative** risk, not a probability. In testing, one case in three was a landslide by design; in reality landslides are far rarer.
 
@@ -100,7 +100,7 @@ The **What if it rains more?** slider adds 0–300 mm of extra rain to the selec
 - The gauge, rainfall chart (extra rain shown as an orange cap), explanation and slope-stability panel all update.
 - The message under the slider gives the smallest extra rainfall, in 5 mm steps, that would raise the level, e.g. “About 45 mm more rain would raise the level to High.”
 - More rain never lowers the score. This is built into the model from version 1.1.
-- If even 400 mm would not change the level, terrain is the limiting factor: the ground is too gentle for rain alone to make it risky.
+- Above very large amounts of rain, the score stops responding, because the model has seen few such storms. A note under the gauge tells you when an input is higher than in 99% of the training data.
 
 Clicking another day resets the slider to zero. Use it to ask questions such as “Is tomorrow's forecast storm enough to matter here?”
 
@@ -149,7 +149,7 @@ Key results it reports, from 5-fold spatial cross-validation:
 | Method | ROC-AUC (95% CI) |
 | --- | --- |
 | SlopeWatch model (terrain + rain) | 0.73 (0.71–0.75) |
-| Logistic regression (terrain + rain) | 0.72 (0.70–0.74) |
+| Logistic regression (terrain + rain) | 0.72 (0.70–0.73) |
 | Infinite slope: soil wetness only | 0.69 (0.67–0.70) |
 | Guzzetti (2008) rainfall threshold | 0.68 (0.67–0.70) |
 | Infinite slope: probability of failure | 0.52 (0.51–0.53) |
@@ -240,6 +240,7 @@ SlopeWatch is an independent research prototype with open code and an honest eva
 | Map background is grey or patchy | Map tiles are still loading from the provider | Wait a few seconds, or switch background in the layers menu |
 | Area scan says “Zoom in” | The view is wider than zoom level 10 | Zoom in until the view is about 150 km across or less |
 | Search shows “No matches” | The place name is not in the geocoding database | Try a nearby town or the English spelling, or click the map |
+| “The elevation data look corrupt here” | Some coastal elevation tiles contain bad pixels | Try a point further inland; do not trust the score |
 | Tests page shows mismatches | The model files and the JavaScript are out of step | Re-run `train.py` and `make_parity.py` |
 
 **Why did today's score change since this morning?** The rainfall forecast updates several times a day, so forecast days, and sometimes today, are rescored.

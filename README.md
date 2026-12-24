@@ -28,30 +28,32 @@ It needs no backend and no API keys. The whole app is static files served by Git
 
 | Model | ROC-AUC (95% CI) | vs temporal controls | vs spatial controls |
 |---|---:|---:|---:|
-| **Gradient boosting (all features)** | **0.73** (0.71–0.75) | 0.81 | 0.65 |
-| Gradient boosting (v1.0, rainfall unconstrained) | 0.73 (0.71–0.75) | 0.81 | 0.64 |
-| Logistic regression (all features) | 0.72 (0.70–0.74) | 0.81 | 0.63 |
+| **Gradient boosting (all features)** | **0.73** (0.71–0.75) | 0.81 | 0.64 |
+| Gradient boosting (v1.0, rainfall unconstrained) | 0.73 (0.71–0.75) | 0.81 | 0.65 |
+| Logistic regression (all features) | 0.72 (0.70–0.73) | 0.81 | 0.62 |
 | Gradient boosting (rainfall only) | 0.68 (0.67–0.70) | 0.84 | 0.52 |
-| Gradient boosting (terrain only) | 0.60 (0.58–0.61) | 0.50 | 0.70 |
+| Gradient boosting (terrain only) | 0.59 (0.58–0.61) | 0.50 | 0.69 |
 | Guzzetti 2008 rainfall threshold | 0.68 (0.67–0.70) | 0.84 | 0.53 |
 | Mean slope only | 0.51 (0.49–0.52) | 0.50 | 0.52 |
 | Infinite slope: probability of failure | 0.52 (0.51–0.53) | 0.53 | 0.51 |
 | Infinite slope: soil wetness only | 0.69 (0.67–0.70) | 0.84 | 0.53 |
-| Infinite slope: rain-induced drop in FS | 0.64 (0.62–0.66) | 0.80 | 0.48 |
+| Infinite slope: rain-induced drop in FS | 0.64 (0.62–0.65) | 0.80 | 0.47 |
 
-The dataset contains 1,097 rain-triggered landslides from 72 countries with
-2,171 matched controls, split into 181 spatial blocks.
+The dataset contains 1,085 rain-triggered landslides from 72 countries with
+2,148 matched controls, split into 179 spatial blocks.
 Confidence intervals come from a cluster bootstrap over spatial blocks.
 
 - **Data-driven model.** Combining terrain and rainfall beats either alone, and it beats the Guzzetti (2008) global rainfall
-  threshold on ROC-AUC. The difference is significant (95% CI +0.035 to +0.060).
-  At the threshold's own false-alarm rate, however, both catch a similar share of landslides (83% vs
+  threshold on ROC-AUC. The difference is significant (95% CI +0.033 to +0.059).
+  At the threshold's own false-alarm rate, however, both catch a similar share of landslides (82% vs
   80%).
 - **Physically consistent rainfall (new in v1.1).** More rain can no longer lower the score. In v1.0, adding 0–300 mm of rain lowered the
-  score at some point for 99.9% of cases and the risk level for 76%. The constraint fixes this with no loss of accuracy
-  (AUC 0.732 vs 0.728, difference not significant).
+  score at some point for 99.8% of cases and the risk level for 70%. The constraint fixes this with no loss of accuracy
+  (AUC 0.73 for both).
+- **Stable and even (new in v1.1).** Over 20 random spatial splits the AUC averaged 0.728 (range 0.723–0.733). It is similar in
+  the United States (0.74), South Asia (0.74), Southeast Asia (0.72) and other countries (0.72).
 - **Faults and slower drainage (new in v1.1).** Distance to mapped active faults (GEM database) and slower-draining rain stores were tested
-  under the same spatial cross-validation. Neither gave a useful gain (−0.002 and +0.001 AUC), so neither is in the model.
+  under the same spatial cross-validation. Neither gave a useful gain (−0.003 and +0.001 AUC), so neither is in the model.
   Local structure (bedding, joints, minor faults), rock type and measured groundwater remain untested.
 - **Geomechanics.** An infinite-slope factor-of-safety model with a rainfall-driven water table and Monte Carlo
   reliability analysis (400 soil parameter sets) was also evaluated. Its water-table component alone matches the empirical

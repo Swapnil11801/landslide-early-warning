@@ -229,3 +229,6 @@ pre.cite { white-space: pre-wrap; background: var(--surface-2); padding: 12px; b
   .map-tools .tiny:first-of-type { display: none; }
   .contrib { grid-template-columns: 1fr 110px; }
 }
+
+/* notes shown when an input is corrupt or unlike the training data */
+.caveat { margin: 12px 0 0; padding: 8px 10px; border-left: 3px solid var(--risk-2); background: color-mix(in srgb, var(--risk-2) 10%, transparent); }

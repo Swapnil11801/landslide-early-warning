@@ -1,13 +1,13 @@
 {
  "results": {
   "Current model": {
-   "roc_auc": 0.7322,
-   "pr_auc": 0.5693,
-   "auc_vs_temporal": 0.8117,
-   "auc_vs_spatial": 0.6509,
+   "roc_auc": 0.7298,
+   "pr_auc": 0.5571,
+   "auc_vs_temporal": 0.8132,
+   "auc_vs_spatial": 0.6446,
    "roc_auc_ci": [
-    0.711,
-    0.751
+    0.709,
+    0.749
    ],
    "gain": 0.0,
    "gain_ci": [
@@ -16,47 +16,48 @@
    ]
   },
   "+ active faults": {
-   "roc_auc": 0.7298,
-   "pr_auc": 0.5682,
-   "auc_vs_temporal": 0.8157,
-   "auc_vs_spatial": 0.642,
+   "roc_auc": 0.7268,
+   "pr_auc": 0.5616,
+   "auc_vs_temporal": 0.818,
+   "auc_vs_spatial": 0.6337,
    "roc_auc_ci": [
-    0.708,
-    0.748
+    0.705,
+    0.746
    ],
-   "gain": -0.0024,
+   "gain": -0.003,
    "gain_ci": [
     -0.008,
     0.002
    ]
   },
   "+ slow drainage": {
-   "roc_auc": 0.7335,
-   "pr_auc": 0.5678,
-   "auc_vs_temporal": 0.8131,
-   "auc_vs_spatial": 0.6522,
+   "roc_auc": 0.7307,
+   "pr_auc": 0.5585,
+   "auc_vs_temporal": 0.816,
+   "auc_vs_spatial": 0.6437,
    "roc_auc_ci": [
-    0.712,
-    0.753
+    0.71,
+    0.75
    ],
-   "gain": 0.0013,
+   "gain": 0.0009,
    "gain_ci": [
-    0.0,
+    -0.001,
     0.003
    ]
   }
  },
  "covered_only": {
-  "n_landslides": 956,
+  "n_landslides": 944,
+  "n_unknown_country": 222,
   "results": {
    "Current model": {
-    "roc_auc": 0.7414,
-    "pr_auc": 0.5834,
-    "auc_vs_temporal": 0.8186,
-    "auc_vs_spatial": 0.6625,
+    "roc_auc": 0.7353,
+    "pr_auc": 0.5761,
+    "auc_vs_temporal": 0.8167,
+    "auc_vs_spatial": 0.6521,
     "roc_auc_ci": [
-     0.718,
-     0.761
+     0.714,
+     0.756
     ],
     "gain": 0.0,
     "gain_ci": [
@@ -65,18 +66,18 @@
     ]
    },
    "+ active faults": {
-    "roc_auc": 0.7321,
-    "pr_auc": 0.5759,
-    "auc_vs_temporal": 0.8153,
-    "auc_vs_spatial": 0.6471,
+    "roc_auc": 0.7325,
+    "pr_auc": 0.5766,
+    "auc_vs_temporal": 0.8158,
+    "auc_vs_spatial": 0.6474,
     "roc_auc_ci": [
-     0.709,
-     0.753
+     0.71,
+     0.756
     ],
-    "gain": -0.0093,
+    "gain": -0.0028,
     "gain_ci": [
-     -0.015,
-     -0.004
+     -0.01,
+     0.004
     ]
    }
   }
@@ -84,9 +85,9 @@
  "faults": {
   "n_faults": 13696,
   "median_km": {
-   "landslide": 31.6,
-   "spatial_control": 31.8,
-   "temporal_control": 31.6
+   "landslide": 31.9,
+   "spatial_control": 32.2,
+   "temporal_control": 31.9
   },
   "commit": "5681650"
  }

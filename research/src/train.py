@@ -25,7 +25,8 @@ from sklearn.pipeline import make_pipeline  # noqa: E402
 from sklearn.preprocessing import FunctionTransformer, StandardScaler  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
-from features import FEATURES, LABELS, MONOTONE, RAIN_FEATURES, TERRAIN_FEATURES  # noqa: E402
+from features import (FEATURES, LABELS, MAX_RELIEF_M, MIN_ELEV_M, MONOTONE, RAIN_FEATURES,  # noqa: E402
+                      TERRAIN_FEATURES, terrain_is_plausible)
 import slope_stability as ss  # noqa: E402
 from scipy.stats import spearmanr  # noqa: E402
 
@@ -68,6 +69,15 @@ def guzzetti_score(df):
         d_h = 24 * days
         s = np.maximum(s, (df[col].values / d_h) / (2.20 * d_h ** -0.44))
     return s
+
+
+def load_dataset():
+    """The case-control table without corrupt terrain. Returns (table, number of landslides dropped)."""
+    df = pd.read_csv(os.path.join(DATA, "dataset.csv"))
+    ok = df[terrain_is_plausible(df.relief_2km, df.elev)]
+    # keep only cases whose landslide is still there, so every control has its positive
+    ok = ok[ok.event_id.isin(ok[ok.label == 1].event_id)].reset_index(drop=True)
+    return ok, int((df.label == 1).sum() - (ok.label == 1).sum())
 
 
 def spatial_groups(df):
@@ -131,6 +141,46 @@ def physics(df):
     return out, smp
 
 
+def repeated_cv(df, models, groups, repeats=20, k=5):
+    """ROC-AUC for `repeats` different random assignments of the spatial blocks to folds, so that no
+    conclusion rests on one lucky split. Every model sees the same splits."""
+    y, ug, out = df.label.values, np.unique(groups), {name: [] for name in models}
+    for r in range(repeats):
+        rng = np.random.default_rng(r)
+        fold = pd.Series(rng.permutation(len(ug)) % k, index=ug).loc[groups].values
+        for name, make in models.items():
+            oof = np.zeros(len(df))
+            for j in range(k):
+                tr, te = fold != j, fold == j
+                oof[te] = make(FEATURES).fit(df.loc[tr, FEATURES], y[tr]).predict_proba(df.loc[te, FEATURES])[:, 1]
+            out[name].append(roc_auc_score(y, oof))
+    main = np.array(out[next(iter(models))])
+    return {"repeats": repeats, "models": {
+        n: {"mean": round(float(np.mean(v)), 4), "min": round(float(np.min(v)), 4), "max": round(float(np.max(v)), 4),
+            "main_better_in": int((main > np.array(v)).sum())} for n, v in out.items()}}
+
+
+REGIONS = {"United States": ["United States"],
+           "South Asia": ["India", "Nepal", "Bangladesh", "Sri Lanka", "Pakistan", "Bhutan", "Afghanistan"],
+           "Southeast Asia": ["Philippines", "Indonesia", "Malaysia", "Thailand", "Vietnam", "Myanmar [Burma]", "Laos",
+                              "Cambodia", "Singapore", "Brunei", "East Timor", "Timor-Leste"]}
+
+
+def by_region(df, s, groups):
+    """Out-of-fold ROC-AUC within regions. Controls take the country of their landslide."""
+    country = df.event_id.map(df[df.label == 1].set_index("event_id").country)
+    region = pd.Series("Other countries", index=df.index)
+    for name, cs in REGIONS.items():
+        region[country.isin(cs)] = name
+    region[country.isna()] = "Country not recorded"
+    y, out = df.label.values, {}
+    for name in [*REGIONS, "Other countries", "Country not recorded"]:
+        m = (region == name).values
+        ci = bootstrap_auc(y[m], {"s": s[m]}, groups[m])["s"]["ci"]
+        out[name] = {"landslides": int(y[m].sum()), "roc_auc": round(float(roc_auc_score(y[m], s[m])), 4), "ci": ci}
+    return out
+
+
 def rain_consistency(model, df, step=5, top=300):
     """How often does adding rain on the day *lower* a model's score? (It never should.)
     Repeats the app's what-if slider, 0-300 mm in 5 mm steps, for every case in the dataset."""
@@ -184,9 +234,8 @@ def js_like_predict(model_json, X):
 def main():
     os.makedirs(FIG, exist_ok=True)
     os.makedirs(WEB, exist_ok=True)
-    df = pd.read_csv(os.path.join(DATA, "dataset.csv"))
-    # keep only complete triplets' events that still have a positive
-    df = df[df.event_id.isin(df[df.label == 1].event_id)].reset_index(drop=True)
+    df, n_dropped = load_dataset()
+    print("landslides dropped for corrupt terrain:", n_dropped)
     y, kind = df.label.values, df.kind.values
     groups = spatial_groups(df)
     print(df.kind.value_counts().to_dict(), "groups:", len(set(groups)))
@@ -299,7 +348,9 @@ def main():
                          for f, v in zip(FEATURES, np.mean(imps, axis=0))),
                         key=lambda d: -d["importance"])
 
-    mj = {"version": MODEL_VERSION, "features": FEATURES, "labels": LABELS,
+    # upper end of what the model has seen: beyond it a tree model stops responding, and the app says so
+    p99 = {f: round(float(df[f].quantile(0.99)), 1) for f in FEATURES}
+    mj = {"version": MODEL_VERSION, "p99": p99, "plausible": {"max_relief_m": MAX_RELIEF_M, "min_elev_m": MIN_ELEV_M}, "features": FEATURES, "labels": LABELS,
           "init": float(np.ravel(model._baseline_prediction)[0]),
           "trees": [export_tree(it[0]) for it in model._predictors],
           "risk_bands": RISK_BANDS, "params": {**GBM_PARAMS, "monotone_increasing": sorted(MONOTONE)}}
@@ -309,10 +360,17 @@ def main():
     assert err < 1e-5
     json.dump(mj, open(os.path.join(WEB, "model.json"), "w"), separators=(",", ":"))
 
+    repeats = repeated_cv(df, {"Gradient boosting (all features)": gbm, "Gradient boosting (v1.0, rainfall unconstrained)": gbm_v1,
+                               "Logistic regression (all features)": logreg}, groups)
+    regions = by_region(df, main_s, groups)
+    print("repeated CV", repeats)
+    print("regions", regions)
+
     # descriptive stats for the paper
     desc = (df.groupby("kind")[FEATURES].median().round(1).T)
     results = {
         "version": MODEL_VERSION, "rain_consistency": consistency, "guzzetti_feature_gain": guzzetti_gain,
+        "n_dropped_terrain": n_dropped, "repeated_cv": repeats, "regions": regions,
         "n": {k: int(v) for k, v in df.kind.value_counts().items()},
         "n_countries": int(df[df.label == 1].country.nunique()),
         "n_spatial_groups": int(len(set(groups))),

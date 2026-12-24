@@ -1,6 +1,6 @@
 import { terrainFeatures } from "./terrain.js";
 import { rainSeries, rainSeriesMany, geocode } from "./weather.js";
-import { loadModel, predict, rainFeatures, band, BANDS, getModel } from "./model.js";
+import { loadModel, predict, rainFeatures, band, BANDS, getModel, terrainPlausible, beyondTraining } from "./model.js";
 import { loadStability, stability, getStability } from "./stability.js";
 
 const REPO_URL = "https://github.com/Swapnil11801/landslide-early-warning";
@@ -198,6 +198,7 @@ function render() {
           <div class="sub">${summary(cur, t)}</div>
         </div>
       </div>
+      ${caveats(t, cur.rain)}
       <h3 style="margin-top:14px">Past week + 7-day forecast <small>click a day</small></h3>
       <div class="strip">
         ${days.map((d) => {
@@ -340,6 +341,16 @@ function summary(cur, t) {
   return `Index ${Math.round(cur.p * 100)}/100. The terrain is ${steep} (${fmt(t.slope_mean_1km, 0)}° mean slope) and there has been ${wet}.`;
 }
 
+function caveats(t, rain) {
+  const out = [];
+  if (!terrainPlausible(t)) out.push(`<b>The elevation data look corrupt here</b> (${fmt(t.relief_2km)} m of relief within 2 km, which is impossible or nearly so). Do not trust this score. This happens on some coasts, so try a point further inland.`);
+  else {
+    const m = getModel(), hi = beyondTraining({ ...t, ...rain });
+    if (hi.length) out.push(`<b>Outside the usual range.</b> ${esc(hi.map((f) => m.labels[f].replace(/ \(.*\)/, "").replace(/, days.*/, "")).join(", "))}: higher than in 99% of the training data. The score may stop responding here, so read it with care.`);
+  }
+  return out.map((s) => `<p class="tiny caveat">${s}</p>`).join("");
+}
+
 function threshold() {
   // smallest extra rain on the selected day that reaches the next band
   const base = scoreDay(state.sel).band.index;
@@ -348,7 +359,7 @@ function threshold() {
     const b = scoreDay(state.sel, x).band;
     if (b.index > base) return `<br>About <b>${x} mm</b> more rain would raise the level to <b style="color:${b.color}">${b.name}</b>.`;
   }
-  return "<br>Even 400 mm of extra rain would not change the level here, so terrain is the limiting factor.";
+  return "<br>Even 400 mm of extra rain would not raise the level here, according to the model.";
 }
 
 const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
@@ -427,7 +438,7 @@ document.addEventListener("click", async (e) => {
       cell.t = await terrainFeatures(cell.lat, cell.lon);
       msg.textContent = `Computing terrain… ${++done}/${cells.length}`;
     });
-    const land = cells.filter((c) => c.t.elev > 0);
+    const land = cells.filter((c) => c.t.elev > 0 && terrainPlausible(c.t));
     msg.textContent = "Fetching rainfall…";
     for (let k = 0; k < land.length; k += 50) {
       const chunk = land.slice(k, k + 50);
