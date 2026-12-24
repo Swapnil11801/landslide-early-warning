@@ -1,12 +1,12 @@
 {
  "results": {
   "Current model": {
-   "roc_auc": 0.7298,
-   "pr_auc": 0.5571,
-   "auc_vs_temporal": 0.8132,
-   "auc_vs_spatial": 0.6446,
+   "roc_auc": 0.7299,
+   "pr_auc": 0.5577,
+   "auc_vs_temporal": 0.8133,
+   "auc_vs_spatial": 0.6448,
    "roc_auc_ci": [
-    0.709,
+    0.71,
     0.749
    ],
    "gain": 0.0,
@@ -18,72 +18,72 @@
    "better_in": 0
   },
   "+ active faults": {
-   "roc_auc": 0.7268,
-   "pr_auc": 0.5616,
-   "auc_vs_temporal": 0.818,
-   "auc_vs_spatial": 0.6337,
+   "roc_auc": 0.7258,
+   "pr_auc": 0.5595,
+   "auc_vs_temporal": 0.817,
+   "auc_vs_spatial": 0.6328,
    "roc_auc_ci": [
-    0.705,
-    0.746
+    0.704,
+    0.745
    ],
-   "gain": -0.003,
+   "gain": -0.0041,
    "gain_ci": [
-    -0.008,
-    0.002
+    -0.009,
+    0.001
    ],
-   "mean_gain": -0.0023,
-   "better_in": 4
+   "mean_gain": -0.0028,
+   "better_in": 0
   },
   "+ slow drainage": {
-   "roc_auc": 0.7307,
-   "pr_auc": 0.5585,
-   "auc_vs_temporal": 0.816,
-   "auc_vs_spatial": 0.6437,
+   "roc_auc": 0.7316,
+   "pr_auc": 0.5591,
+   "auc_vs_temporal": 0.8146,
+   "auc_vs_spatial": 0.647,
    "roc_auc_ci": [
-    0.71,
+    0.712,
     0.75
    ],
-   "gain": 0.0009,
+   "gain": 0.0017,
    "gain_ci": [
-    -0.001,
-    0.003
-   ],
-   "mean_gain": 0.0012,
-   "better_in": 18
-  },
-  "+ water-table depth": {
-   "roc_auc": 0.7297,
-   "pr_auc": 0.5567,
-   "auc_vs_temporal": 0.8156,
-   "auc_vs_spatial": 0.642,
-   "roc_auc_ci": [
-    0.708,
-    0.748
-   ],
-   "gain": -0.0001,
-   "gain_ci": [
-    -0.004,
+    0.0,
     0.004
    ],
-   "mean_gain": 0.0014,
+   "mean_gain": 0.0006,
+   "better_in": 15
+  },
+  "+ water-table depth": {
+   "roc_auc": 0.7306,
+   "pr_auc": 0.5564,
+   "auc_vs_temporal": 0.8165,
+   "auc_vs_spatial": 0.643,
+   "roc_auc_ci": [
+    0.71,
+    0.748
+   ],
+   "gain": 0.0007,
+   "gain_ci": [
+    -0.004,
+    0.005
+   ],
+   "mean_gain": 0.0011,
    "better_in": 16
   },
   "+ soil moisture": {
-   "roc_auc": 0.7278,
-   "pr_auc": 0.5548,
-   "auc_vs_temporal": 0.8121,
-   "auc_vs_spatial": 0.6418,
+   "roc_auc": 0.7277,
+   "pr_auc": 0.5526,
+   "auc_vs_temporal": 0.8127,
+   "auc_vs_spatial": 0.6409,
    "roc_auc_ci": [
-    0.707,
+    0.708,
     0.747
    ],
-   "gain": -0.002,
+   "gain": -0.0022,
    "gain_ci": [
-    -0.004,
-    0.001
+    -0.005,
+    0.0
    ],
-   "mean_gain": -0.002,
-   "better_in": 1
+   "mean_gain": -0.0024,
+   "better_in": 0
   }
  },
  "covered_only": {
@@ -91,10 +91,10 @@
   "n_unknown_country": 222,
   "results": {
    "Current model": {
-    "roc_auc": 0.7353,
-    "pr_auc": 0.5761,
-    "auc_vs_temporal": 0.8167,
-    "auc_vs_spatial": 0.6521,
+    "roc_auc": 0.7358,
+    "pr_auc": 0.5759,
+    "auc_vs_temporal": 0.8184,
+    "auc_vs_spatial": 0.6514,
     "roc_auc_ci": [
      0.714,
      0.756
@@ -106,18 +106,18 @@
     ]
    },
    "+ active faults": {
-    "roc_auc": 0.7325,
-    "pr_auc": 0.5766,
-    "auc_vs_temporal": 0.8158,
-    "auc_vs_spatial": 0.6474,
+    "roc_auc": 0.7322,
+    "pr_auc": 0.577,
+    "auc_vs_temporal": 0.8163,
+    "auc_vs_spatial": 0.6462,
     "roc_auc_ci": [
      0.71,
-     0.756
+     0.755
     ],
-    "gain": -0.0028,
+    "gain": -0.0036,
     "gain_ci": [
      -0.01,
-     0.004
+     0.003
     ]
    }
   }
