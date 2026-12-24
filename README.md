@@ -52,8 +52,9 @@ Confidence intervals come from a cluster bootstrap over spatial blocks.
   (AUC 0.73 for both).
 - **Stable and even (new in v1.1).** Over 20 random spatial splits the AUC averaged 0.728 (range 0.723–0.733). It is similar in
   the United States (0.74), South Asia (0.74), Southeast Asia (0.72) and other countries (0.72).
-- **Faults and slower drainage (new in v1.1).** Distance to mapped active faults (GEM database) and slower-draining rain stores were tested
-  under the same spatial cross-validation. Neither gave a useful gain (−0.004 and +0.002 AUC), so neither is in the model.
+- **Faults, groundwater and soil moisture (new in v1.1).** Four groups of extra predictors were tested, each over 20 random spatial splits:
+  distance to active faults (−0.002 AUC on average), slower-draining rain (+0.001), modelled water-table depth (+0.001) and modelled soil
+  moisture (−0.002). None gave a useful gain, so none is in the model. Water-table depth largely repeats relief (rank correlation 0.89).
   Local structure (bedding, joints, minor faults), rock type and measured groundwater remain untested.
 - **Geomechanics.** An infinite-slope factor-of-safety model with a rainfall-driven water table and Monte Carlo
   reliability analysis (400 soil parameter sets) was also evaluated. Its water-table component alone matches the empirical
@@ -84,13 +85,14 @@ research/
   src/build_dataset.py   case-control dataset from NASA GLC + terrain + ERA5 rainfall
   src/slope_stability.py infinite-slope stability, reliability and sensitivity analysis
   src/case_studies.py    out-of-sample hindcasts of three post-2017 disasters
-  src/extra_predictors.py  do active faults or slower drainage improve the model?
-  src/earth_engine_features.py  groundwater depth and soil moisture from Earth Engine (not run yet)
+  src/extra_predictors.py  do faults, groundwater or soil moisture improve the model?
+  src/earth_engine_features.py  groundwater depth and soil moisture from Earth Engine
   earth_engine.ipynb     the same extraction, ready to run in Google Colab
   src/train.py           spatial CV, bootstrap CIs, baselines, physics, export to web/model/
   data/dataset.csv       the derived dataset (raw downloads are git-ignored)
   data/precip_30d.csv    the 30-day daily rainfall series behind each case
   data/faults.csv        distance to active faults and fault length nearby, for each case
+  data/earth_engine.csv  modelled water-table depth and soil moisture for each case
   data/README.md         where every column comes from, with licences
   figures/               figures for the paper
 docs/USER_MANUAL.md      how to use the app, read the results and reproduce the research
@@ -102,7 +104,7 @@ docs/USER_MANUAL.md      how to use the app, read the results and reproduce the 
 pip install -r research/requirements.txt
 python research/src/build_dataset.py   # ~1 h: downloads the catalog, elevation tiles, ERA5 rainfall (cached, resumable)
 python research/src/train.py           # spatial CV + exports web/model/model.json and results.json
-python research/src/extra_predictors.py  # fault and drainage test (downloads the GEM fault database)
+python research/src/extra_predictors.py  # faults, groundwater, soil moisture (downloads the GEM fault database)
 python research/src/case_studies.py    # out-of-sample hindcasts (Wayanad, Petrópolis, Atami)
 python research/src/make_parity.py     # reference values for the parity tests
 node --test web/tests/parity.test.mjs  # browser code vs Python (model, slope stability)
@@ -121,6 +123,10 @@ Every push to `main` that touches `web/` is deployed to GitHub Pages automatical
 - NASA Global Landslide Catalog: Kirschbaum et al. (2010, 2015). NASA Open Data Portal.
 - Active faults: Styron, R., & Pagani, M. (2020). The GEM Global Active Faults Database. *Earthquake Spectra*, 36(1_suppl), 160–180.
   [doi:10.1177/8755293020944182](https://doi.org/10.1177/8755293020944182). CC BY-SA 4.0, which also applies to `research/data/faults.csv`.
+- Water-table depth: GLOBGM v1.0, Verkaik et al. (2024), *Geoscientific Model Development*, 17, 275–300.
+  [doi:10.5194/gmd-17-275-2024](https://doi.org/10.5194/gmd-17-275-2024). Accessed through the Awesome GEE Community Catalog.
+- Soil moisture: ERA5-Land, Muñoz-Sabater et al. (2021), *Earth System Science Data*, 13, 4349–4383.
+  [doi:10.5194/essd-13-4349-2021](https://doi.org/10.5194/essd-13-4349-2021). Contains modified Copernicus Climate Change Service information.
 - ERA5 reanalysis (Copernicus Climate Change Service) and weather forecasts, via [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Elevation: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), derived from SRTM, GMTED, ETOPO1 and national DEMs.
 - Basemaps: OpenTopoMap, Esri World Imagery and CARTO / OpenStreetMap contributors.

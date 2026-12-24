@@ -7,7 +7,7 @@
 - **Added:** the app shows a note when an input is higher than in 99% of the training data.
 - **Added:** repeated spatial cross-validation (20 random splits) and results by region.
 - **Added:** a test of active faults (GEM database) and slower-draining rain stores as predictors. Neither gave a useful gain. See section 4.6 of the Research page.
-- **Added:** a script to extract modelled groundwater depth and soil moisture from Google Earth Engine. Not run yet.
+- **Added:** a test of modelled water-table depth (GLOBGM) and soil moisture (ERA5-Land), with the Earth Engine script and Colab notebook that extract them. Neither gave a useful gain.
 - **Added:** a "Rebuild results" workflow, `research/data/README.md` with all sources and licences, and this changelog.
 - **Changed:** Research page statements about results are now generated from the results files, or were checked against them.
 - **Updated:** the three case studies. Wayanad ranks higher than in 1.0 (97th percentile, was 92nd), Petrópolis slightly lower (87th, was 89th), and Atami is unchanged at the top.

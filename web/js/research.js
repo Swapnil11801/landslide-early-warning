@@ -23,7 +23,7 @@ const X = await (await fetch("model/extra_predictors.json")).json();
 const YEAR = 2026; // year of this version, used in the citation
 const f2 = (v) => v.toFixed(2);
 const f3 = (v) => v.toFixed(3);
-const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
+const signed = (v) => (v >= 0.0005 ? "+" : v <= -0.0005 ? "−" : "") + Math.abs(v).toFixed(3);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const MAIN = "Gradient boosting (all features)";
 const main = R.metrics[MAIN];
@@ -49,7 +49,7 @@ function draw() {
     <div class="authors">Swapnil Ray · <a href="${REPO}">source code &amp; data pipeline</a></div>
     <nav class="toc">
       <a href="#s1">1 Introduction</a><a href="#s2">2 Data</a><a href="#s3">3 Method</a>
-      <a href="#s4">4 Results</a><a href="#cases">4.5 Case studies</a><a href="#extra">4.6 Faults and drainage</a><a href="#s5">5 Limitations</a><a href="#s6">6 Future work</a><a href="#refs">References</a>
+      <a href="#s4">4 Results</a><a href="#cases">4.5 Case studies</a><a href="#extra">4.6 Faults and groundwater</a><a href="#s5">5 Limitations</a><a href="#s6">6 Future work</a><a href="#refs">References</a>
     </nav>
   </header>
 
@@ -246,10 +246,12 @@ function draw() {
   Rainfall input, not the terrain model, is the main bottleneck: gauge-corrected or radar rainfall would be the first upgrade.
   Three events are anecdotes, not a validation; a systematic hindcast against a post-2017 inventory is listed as future work.</p>
 
-  <h3 id="extra">4.6 Do faults or slower drainage add information?</h3>
-  <p>Geological structure and groundwater also influence where slopes fail. We tested two groups of extra predictors that can be derived
-  from open data, using the same model, folds and spatial blocks. <i>Active faults</i> are described in Section 2. <i>Slow drainage</i> holds the
-  30-day rainfall in stores that empty over 10 and 20 days, a rough stand-in for deeper water and not a groundwater measurement.</p>
+  <h3 id="extra">4.6 Do faults, groundwater or soil moisture add information?</h3>
+  <p>Geological structure and groundwater also influence where slopes fail. We tested groups of extra predictors that can be derived
+  from open data, one at a time, using the same model, folds and spatial blocks. <i>Active faults</i> are described in Section 2. <i>Slow drainage</i> holds the
+  30-day rainfall in stores that empty over 10 and 20 days, a rough stand-in for deeper water. <i>Water-table depth</i> is the long-term
+  average from GLOBGM, a global groundwater model at about 1 km resolution (Verkaik et al., 2024). <i>Soil moisture</i> comes from ERA5-Land
+  (Muñoz-Sabater et al., 2021), in three layers down to 2.9 m on the day <i>before</i> each case. Both are averages within 5 km, and both are modelled, not measured.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Features</th><th class="num">ROC-AUC</th><th class="num">Change (95% CI)</th><th class="num">AUC vs spatial controls</th></tr></thead>
     <tbody>${extraRows(X.results)}
@@ -269,8 +271,8 @@ function draw() {
       rainfall. Systematic differences between the two may shift scores.</li>
     <li><b>Physics parameters.</b> The slope-stability model uses textbook soil properties and a simple linear-reservoir
       water table rather than site investigations or a full unsaturated-flow model.</li>
-    <li><b>Missing predictors.</b> Lithology, groundwater depth, soil depth, land cover, deforestation, road cuts and earthquakes are not included.
-      Active faults were tested (§4.6), but bedding, joints and minor faults are not in any global dataset.</li>
+    <li><b>Missing predictors.</b> Lithology, measured groundwater levels, soil depth, land cover, deforestation, road cuts and earthquakes are not included.
+      Active faults and modelled groundwater were tested (§4.6), but bedding, joints and minor faults are not in any global dataset.</li>
     <li><b>Extremes.</b> A tree model cannot extrapolate. Beyond the rainfall or terrain seen in training, its score stops responding, and the app shows a note.</li>
     <li><b>Monotonic rainfall.</b> The constraint is a physical assumption. It cannot represent sites where past storms have already removed the loose soil.</li>
     <li><b>Not operational.</b> This is a research prototype and must not replace official warnings.</li>
@@ -280,9 +282,8 @@ function draw() {
   <ul>
     <li>A systematic hindcast against a post-2017 landslide inventory, extending the three case studies in §4.5, and a test with gauge-corrected
       (e.g. GPM IMERG Final, MSWEP) or radar rainfall in place of ERA5.</li>
-    <li>Test modelled water-table depth (GLOBGM), soil moisture (ERA5-Land), lithology (GLiM) and land cover in the same way as in §4.6. An extraction
-      script for the first two is in the repository but has not been run yet.</li>
-    <li>Repeat the structural test in one well-mapped region with local geological maps (rock type, bedding, faults).</li>
+    <li>Test lithology (GLiM) and land cover in the same way as in §4.6.</li>
+    <li>Repeat the structural test in one well-mapped region with local geological maps (rock type, bedding, faults) and measured groundwater levels.</li>
     <li>Compare with NASA LHASA, the operational global system.</li>
     <li>Run the slope-stability model with high-resolution elevation data (e.g. 1–5 m lidar) and local soil data, and back-analyse
       the mobilised strength at known failures to calibrate c′ and φ′ regionally.</li>
@@ -318,9 +319,11 @@ function draw() {
     <li>Kirschbaum, D., Stanley, T., &amp; Zhou, Y. (2015). Spatial and temporal analysis of a global landslide catalog. <i>Geomorphology</i>, 249, 4–15.</li>
     <li>Kirschbaum, D., &amp; Stanley, T. (2018). Satellite-based assessment of rainfall-triggered landslide hazard for situational awareness. <i>Earth's Future</i>, 6, 505–523.</li>
     <li>Montgomery, D. R., &amp; Dietrich, W. E. (1994). A physically based model for the topographic control on shallow landsliding. <i>Water Resources Research</i>, 30(4), 1153–1171.</li>
+    <li>Muñoz-Sabater, J., et al. (2021). ERA5-Land: a state-of-the-art global reanalysis dataset for land applications. <i>Earth System Science Data</i>, 13, 4349–4383. <a href="https://doi.org/10.5194/essd-13-4349-2021">doi:10.5194/essd-13-4349-2021</a>.</li>
     <li>Saabas, A. (2014). Interpreting random forests. Blog post, datadive.net.</li>
     <li>Skempton, A. W., &amp; DeLory, F. A. (1957). Stability of natural slopes in London Clay. <i>Proc. 4th Int. Conf. on Soil Mechanics and Foundation Engineering</i>, London, 2, 378–381.</li>
     <li>Styron, R., &amp; Pagani, M. (2020). The GEM Global Active Faults Database. <i>Earthquake Spectra</i>, 36(1_suppl), 160–180. <a href="https://doi.org/10.1177/8755293020944182">doi:10.1177/8755293020944182</a>. Data licensed CC BY-SA 4.0.</li>
+    <li>Verkaik, J., et al. (2024). GLOBGM v1.0: a parallel implementation of a 30 arcsec PCR-GLOBWB-MODFLOW global-scale groundwater model. <i>Geoscientific Model Development</i>, 17, 275–300. <a href="https://doi.org/10.5194/gmd-17-275-2024">doi:10.5194/gmd-17-275-2024</a>.</li>
   </ul>`;
 }
 
@@ -365,11 +368,25 @@ function extraRows(res) {
 function extraText() {
   const d = X.faults.median_km, added = Object.entries(X.results).slice(1);
   const best = Math.max(...added.map(([, m]) => m.gain));
-  return `${best < 0.005 ? "Neither group gave a useful gain, so neither is in the final model." : `The largest gain was ${signed(best)}.`}
+  return `${best < 0.005 ? "No group gave a useful gain, so none is in the final model." : `The largest gain was ${signed(best)}.`}
     Landslides were no closer to a mapped active fault than their spatial controls (median ${d.landslide.toFixed(0)} and ${d.spatial_control.toFixed(0)} km).
     This does not mean that structure is unimportant. The database holds only faults active enough to matter for earthquakes, landslide positions are
     uncertain by up to 5 km, and the controls lie within 10–80 km, often in the same tectonic setting. Bedding, joints and local faults,
-    which control many failures, need local geological maps. ${X.covered_only.n_unknown_country} landslides have no recorded country, so a few outside the database may remain in the second test.`;
+    which control many failures, need local geological maps. ${X.covered_only.n_unknown_country} landslides have no recorded country, so a few outside the database may remain in the second test.${waterText()}`;
+}
+
+function waterText() {
+  const E = X.earth_engine;
+  if (!E) return "";
+  const w = X.results["+ water-table depth"], s = X.results["+ soil moisture"], sm = E.median_sm_0_28cm, rel = E.wtd_rank_correlation;
+  return `</p>
+    <p><b>Groundwater.</b> Over ${X.repeats} random splits, water-table depth changed the AUC by ${signed(w.mean_gain)} on average, too little to matter.
+    One reason is that it repeats what the terrain already says: its rank correlation is ${f2(rel.relief_2km)} with relief and ${f2(rel.slope_mean_1km)} with mean slope.
+    Its median depth at landslide sites is ${E.median_wtd_m.landslide.toFixed(0)} m. That is the deep, long-term water table, not the shallow one that forms in the soil
+    during a storm and triggers most shallow landslides.</p>
+    <p><b>Soil moisture.</b> The ground was wetter before landslides than at the same places on other days (median ${f2(sm.landslide)} and ${f2(sm.temporal_control)} m³/m³ in the top 28 cm).
+    Yet it did not improve the model (${signed(s.mean_gain)} on average), because recent rainfall already carries most of that information
+    (rank correlation with 30-day rain ${f2(E.sm_rank_correlation_r30.sm_0_28cm)}). These results apply to coarse global data. Measured groundwater levels at a real slope could still matter a great deal.`;
 }
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

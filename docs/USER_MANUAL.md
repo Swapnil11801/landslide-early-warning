@@ -158,7 +158,7 @@ Key results it reports, from 5-fold spatial cross-validation:
 
 **Out-of-sample case studies** (section 4.5 of the research page) hindcast three disasters that happened after the 2017 end of the training data: Wayanad (India, 2024), Petrópolis (Brazil, 2022) and Atami (Japan, 2021). Every day from 2015 to 2024 is scored at each place, and the disaster day is ranked against all of them. Atami was among the two highest-scoring days of the decade; Wayanad (97th percentile) and Petrópolis (87th) were elevated but not exceptional, because ERA5 rainfall misses intense local storms. Regenerate them with `python research/src/case_studies.py`.
 
-**Faults and slower drainage** (section 4.6) tests whether distance to active faults, or rain stores that drain more slowly, improve the model. Neither gave a useful gain, so neither is used.
+**Faults, groundwater and soil moisture** (section 4.6) tests whether four extra groups of inputs improve the model: distance to active faults, rain that drains more slowly, modelled water-table depth and modelled soil moisture. None gave a useful gain, so none is used.
 
 ## Running locally and reproducing the research
 
@@ -183,12 +183,12 @@ Then open http://localhost:8000. The app still needs the internet for elevation 
 | 3. Train and evaluate | `python research/src/train.py` | 1–10 min | `web/model/model.json`, `results.json`, `stability.json`, figures in `research/figures/` |
 | 4. Parity reference values | `python research/src/make_parity.py` | 1–2 min | `web/model/parity.json` for the tests page |
 | 5. Map layer of past landslides | `python research/src/export_events.py` | under 1 min | `web/data/events.json` |
-| 6. Faults and drainage test | `python research/src/extra_predictors.py` | 1–5 min | `web/model/extra_predictors.json`, `research/data/faults.csv` |
+| 6. Faults, groundwater and soil moisture test | `python research/src/extra_predictors.py` | 1–5 min | `web/model/extra_predictors.json`, `research/data/faults.csv` |
 | 7. Case studies | `python research/src/case_studies.py` | a few minutes | `web/model/case_studies.json`, `research/figures/case_studies.png` |
 
 The derived dataset (`dataset.csv` and `precip_30d.csv`) is already in the repository, so you can skip step 2 and go straight to step 3. To run steps 3, 4, 6 and 7 without a computer, open the **Actions** tab on GitHub, choose **Rebuild results** and press **Run workflow**. It commits the new results and redeploys the site.
 
-**Optional, not run yet:** `python research/src/earth_engine_features.py --project YOUR_PROJECT_ID` samples modelled groundwater depth and soil moisture for every case. It needs a Google Earth Engine account. Run step 6 again afterwards to test them.
+**Optional:** the groundwater depth and soil moisture values are already in `research/data/earth_engine.csv`. To make them again, delete that file and run `research/earth_engine.ipynb` in Google Colab, or `python research/src/earth_engine_features.py --project YOUR_PROJECT_ID`. Both need a Google Earth Engine account.
 
 Downloads are cached in `research/data/`; if step 2 stops (for example, the rainfall service limits requests), run it again and it continues where it left off.
 
@@ -224,7 +224,7 @@ SlopeWatch is a research prototype. **It is not an official warning, and nobody 
 | Coarse rainfall (ERA5, ~25–30 km) | Short, local cloudbursts that trigger debris flows can be missed |
 | Forecast rain in the app vs reanalysis rain in training | Scores for today and future days may be shifted slightly |
 | Elevation at ~76 m per pixel | Small, steep slopes, road cuts and cliffs look gentler than they are |
-| Missing factors | Rock type, groundwater depth, local structure (bedding, joints), soil type, land cover, deforestation, construction and earthquakes are not modelled |
+| Missing factors | Rock type, measured groundwater levels, local structure (bedding, joints), soil type, land cover, deforestation, construction and earthquakes are not modelled |
 | Slope-stability model uses textbook soil values | Explains the mechanism; on its own it predicts landslides barely better than chance |
 
 SlopeWatch is an independent research prototype with open code and an honest evaluation, not a validated warning system.

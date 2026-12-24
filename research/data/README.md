@@ -15,6 +15,13 @@ and they are not in `faults.csv`.
 **Units and gaps in `faults.csv`:** all columns are in km, and distances are capped at 500 km. The GEM database does not cover the Malay
 Archipelago, Madagascar, Canada and a few other regions, so distances there are too large.
 
-**Made by `earth_engine_features.py` (not run yet):** `earth_engine.csv`, with water-table depth from GLOBGM v1.0 (Verkaik et al., 2024,
-*Geoscientific Model Development* 17, 275–300, [doi:10.5194/gmd-17-275-2024](https://doi.org/10.5194/gmd-17-275-2024)) and soil moisture from
-ERA5-Land ([doi:10.24381/cds.e2161bac](https://doi.org/10.24381/cds.e2161bac)).
+## `earth_engine.csv`
+
+Extracted on 24 December 2026 with `earth_engine_features.py`. All values are modelled averages within 5 km of the case, not measurements.
+
+| Columns | Source |
+|---|---|
+| `wtd_m` | Long-term water-table depth in metres. GLOBGM v1.0: Verkaik et al. (2024), *Geoscientific Model Development* 17, 275–300, [doi:10.5194/gmd-17-275-2024](https://doi.org/10.5194/gmd-17-275-2024). GNU GPL v3 or later. Accessed through the [Awesome GEE Community Catalog](https://gee-community-catalog.org/projects/globgm/) |
+| `sm_0_28cm`, `sm_28_100cm`, `sm_100_289cm` | Soil moisture (m³/m³) on the day before the case. ERA5-Land: Muñoz-Sabater et al. (2021), *Earth System Science Data* 13, 4349–4383, [doi:10.5194/essd-13-4349-2021](https://doi.org/10.5194/essd-13-4349-2021). Contains modified Copernicus Climate Change Service information |
+
+About 1% of cases have no value, mostly in Hawaii and on other islands and coasts.

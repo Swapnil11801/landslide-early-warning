@@ -1,49 +1,89 @@
 {
  "results": {
   "Current model": {
-   "roc_auc": 0.7299,
-   "pr_auc": 0.5577,
-   "auc_vs_temporal": 0.8133,
-   "auc_vs_spatial": 0.6448,
+   "roc_auc": 0.7298,
+   "pr_auc": 0.5571,
+   "auc_vs_temporal": 0.8132,
+   "auc_vs_spatial": 0.6446,
    "roc_auc_ci": [
-    0.71,
+    0.709,
     0.749
    ],
    "gain": 0.0,
    "gain_ci": [
     0.0,
     0.0
-   ]
+   ],
+   "mean_gain": 0.0,
+   "better_in": 0
   },
   "+ active faults": {
-   "roc_auc": 0.7258,
-   "pr_auc": 0.5595,
-   "auc_vs_temporal": 0.817,
-   "auc_vs_spatial": 0.6328,
+   "roc_auc": 0.7268,
+   "pr_auc": 0.5616,
+   "auc_vs_temporal": 0.818,
+   "auc_vs_spatial": 0.6337,
    "roc_auc_ci": [
-    0.704,
-    0.745
+    0.705,
+    0.746
    ],
-   "gain": -0.0041,
+   "gain": -0.003,
    "gain_ci": [
-    -0.009,
-    0.001
-   ]
+    -0.008,
+    0.002
+   ],
+   "mean_gain": -0.0023,
+   "better_in": 4
   },
   "+ slow drainage": {
-   "roc_auc": 0.7316,
-   "pr_auc": 0.5591,
-   "auc_vs_temporal": 0.8146,
-   "auc_vs_spatial": 0.647,
+   "roc_auc": 0.7307,
+   "pr_auc": 0.5585,
+   "auc_vs_temporal": 0.816,
+   "auc_vs_spatial": 0.6437,
    "roc_auc_ci": [
-    0.712,
+    0.71,
     0.75
    ],
-   "gain": 0.0017,
+   "gain": 0.0009,
    "gain_ci": [
-    0.0,
+    -0.001,
+    0.003
+   ],
+   "mean_gain": 0.0012,
+   "better_in": 18
+  },
+  "+ water-table depth": {
+   "roc_auc": 0.7297,
+   "pr_auc": 0.5567,
+   "auc_vs_temporal": 0.8156,
+   "auc_vs_spatial": 0.642,
+   "roc_auc_ci": [
+    0.708,
+    0.748
+   ],
+   "gain": -0.0001,
+   "gain_ci": [
+    -0.004,
     0.004
-   ]
+   ],
+   "mean_gain": 0.0014,
+   "better_in": 16
+  },
+  "+ soil moisture": {
+   "roc_auc": 0.7278,
+   "pr_auc": 0.5548,
+   "auc_vs_temporal": 0.8121,
+   "auc_vs_spatial": 0.6418,
+   "roc_auc_ci": [
+    0.707,
+    0.747
+   ],
+   "gain": -0.002,
+   "gain_ci": [
+    -0.004,
+    0.001
+   ],
+   "mean_gain": -0.002,
+   "better_in": 1
   }
  },
  "covered_only": {
@@ -51,10 +91,10 @@
   "n_unknown_country": 222,
   "results": {
    "Current model": {
-    "roc_auc": 0.7358,
-    "pr_auc": 0.5759,
-    "auc_vs_temporal": 0.8184,
-    "auc_vs_spatial": 0.6514,
+    "roc_auc": 0.7353,
+    "pr_auc": 0.5761,
+    "auc_vs_temporal": 0.8167,
+    "auc_vs_spatial": 0.6521,
     "roc_auc_ci": [
      0.714,
      0.756
@@ -66,18 +106,18 @@
     ]
    },
    "+ active faults": {
-    "roc_auc": 0.7322,
-    "pr_auc": 0.577,
-    "auc_vs_temporal": 0.8163,
-    "auc_vs_spatial": 0.6462,
+    "roc_auc": 0.7325,
+    "pr_auc": 0.5766,
+    "auc_vs_temporal": 0.8158,
+    "auc_vs_spatial": 0.6474,
     "roc_auc_ci": [
      0.71,
-     0.755
+     0.756
     ],
-    "gain": -0.0036,
+    "gain": -0.0028,
     "gain_ci": [
      -0.01,
-     0.003
+     0.004
     ]
    }
   }
@@ -90,5 +130,31 @@
    "temporal_control": 31.9
   },
   "commit": "5681650"
+ },
+ "repeats": 20,
+ "earth_engine": {
+  "share_with_value": {
+   "water-table depth": 0.987,
+   "soil moisture": 0.99
+  },
+  "median_wtd_m": {
+   "landslide": 81.0,
+   "spatial_control": 74.0,
+   "temporal_control": 81.0
+  },
+  "median_sm_0_28cm": {
+   "landslide": 0.42,
+   "spatial_control": 0.42,
+   "temporal_control": 0.35
+  },
+  "wtd_rank_correlation": {
+   "relief_2km": 0.89,
+   "slope_mean_1km": 0.86
+  },
+  "sm_rank_correlation_r30": {
+   "sm_0_28cm": 0.68,
+   "sm_28_100cm": 0.65,
+   "sm_100_289cm": 0.49
+  }
  }
 }

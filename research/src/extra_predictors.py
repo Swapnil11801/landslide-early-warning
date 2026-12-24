@@ -8,8 +8,9 @@ and spatial blocks as train.py:
                      (GEM Global Active Faults Database, Styron & Pagani 2020)
   * slow drainage    30-day rain held in stores that drain over 10 and 20 days instead of 3, a rough
                      stand-in for deeper water. It is NOT a groundwater measurement.
-  * Earth Engine     modelled water-table depth and soil moisture, tested only if
-                     research/data/earth_engine.csv exists (see earth_engine_features.py)
+  * water-table depth and soil moisture
+                     modelled, from GLOBGM and ERA5-Land. research/data/earth_engine.csv holds the values
+                     (made by earth_engine_features.py).
 
     python research/src/extra_predictors.py
 
@@ -114,6 +115,23 @@ def compare(df, sets):
     return out
 
 
+def repeated_gain(df, sets, repeats=20, k=5):
+    """Mean change in ROC-AUC over random assignments of blocks to folds, and how often it is positive."""
+    y, groups = df.label.values, spatial_groups(df)
+    ug, auc = np.unique(groups), {name: [] for name in sets}
+    for r in range(repeats):
+        fold = pd.Series(np.random.default_rng(r).permutation(len(ug)) % k, index=ug).loc[groups].values
+        for name, cols in sets.items():
+            oof = np.zeros(len(df))
+            for j in range(k):
+                tr, te = fold != j, fold == j
+                oof[te] = gbm(cols).fit(df.loc[tr, cols], y[tr]).predict_proba(df.loc[te, cols])[:, 1]
+            auc[name].append(roc_auc_score(y, oof))
+    base = np.array(auc[next(iter(sets))])
+    return {n: {"mean_gain": round(float((np.array(v) - base).mean()), 4), "better_in": int((np.array(v) > base).sum())}
+            for n, v in auc.items()}
+
+
 def main():
     df, _ = load_dataset()
     df["id"] = df.id.astype(str)
@@ -133,6 +151,16 @@ def main():
             sets[f"+ {name}"] = FEATURES + cols
         MONOTONE.update({c: 1 for c in EE_FEATURES["soil moisture"]})
     main_res = compare(df, sets)
+    for name, rep in repeated_gain(df, sets).items():
+        main_res[name].update(rep)
+    ee = None
+    if "wtd_m" in df:
+        sm = EE_FEATURES["soil moisture"]
+        ee = {"share_with_value": {n: round(float(df[c].notna().all(axis=1).mean()), 3) for n, c in EE_FEATURES.items()},
+              "median_wtd_m": df.groupby("kind").wtd_m.median().round(0).to_dict(),
+              "median_sm_0_28cm": df.groupby("kind").sm_0_28cm.median().round(2).to_dict(),
+              "wtd_rank_correlation": df[["relief_2km", "slope_mean_1km"]].corrwith(df.wtd_m, method="spearman").round(2).to_dict(),
+              "sm_rank_correlation_r30": df[sm].corrwith(df.r30, method="spearman").round(2).to_dict()}
 
     country = df[df.label == 1].set_index("event_id").country
     covered = df[~df.event_id.map(country).isin(GAPS)].reset_index(drop=True)
@@ -141,13 +169,13 @@ def main():
     med = df.groupby("kind").fault_km.median().round(1).to_dict()
     res = {"results": main_res, "covered_only": {"n_landslides": int((covered.label == 1).sum()),
                                                     "n_unknown_country": int(df[df.label == 1].country.isna().sum()), "results": covered_res},
-           "faults": {"n_faults": n_faults, "median_km": med, "commit": GEM_COMMIT[:7]}}
+           "faults": {"n_faults": n_faults, "median_km": med, "commit": GEM_COMMIT[:7]}, "repeats": 20, "earth_engine": ee}
     json.dump(res, open(os.path.join(WEB, "extra_predictors.json"), "w"), indent=1)
     for title, r in (("all cases", main_res), ("countries covered by the fault database", covered_res)):
         print(f"\n{title}")
         for k, m in r.items():
             print(f"  {k:22s} AUC {m['roc_auc']:.4f}  vs spatial {m['auc_vs_spatial']:.4f}  vs temporal {m['auc_vs_temporal']:.4f}"
-                  f"  change {m['gain']:+.4f} {m['gain_ci']}")
+                  f"  change {m['gain']:+.4f} {m['gain_ci']}  repeated {m.get('mean_gain')}, better in {m.get('better_in')}/20")
     print("\nmedian distance to a fault (km):", med)
 
 
