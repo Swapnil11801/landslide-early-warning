@@ -53,16 +53,16 @@ Confidence intervals come from a cluster bootstrap over spatial blocks.
 - **Stable and even (new in v1.1).** Over 20 random spatial splits the AUC averaged 0.728 (range 0.723–0.733). It is similar in
   the United States (0.74), South Asia (0.74), Southeast Asia (0.72) and other countries (0.72).
 - **Faults and slower drainage (new in v1.1).** Distance to mapped active faults (GEM database) and slower-draining rain stores were tested
-  under the same spatial cross-validation. Neither gave a useful gain (−0.003 and +0.001 AUC), so neither is in the model.
+  under the same spatial cross-validation. Neither gave a useful gain (−0.004 and +0.001 AUC), so neither is in the model.
   Local structure (bedding, joints, minor faults), rock type and measured groundwater remain untested.
 - **Geomechanics.** An infinite-slope factor-of-safety model with a rainfall-driven water table and Monte Carlo
   reliability analysis (400 soil parameter sets) was also evaluated. Its water-table component alone matches the empirical
   threshold, but its probability of failure is close to chance. The model underestimates slope angles (median
   19.9° at landslide sites on the ~76 m DEM) and depends mainly on cohesion (rank correlation
   +0.81), which is unknown at global scale. Physically based models need local geotechnical data.
-- **Out-of-sample case studies (scored with v1.0, not yet recomputed).** Three disasters after the training period were hindcast by scoring every day of
+- **Out-of-sample case studies.** Three disasters after the training period were hindcast by scoring every day of
   2015–2024 at the affected place. Atami (Japan, 2021) was among the two highest-scoring days of the decade.
-  Wayanad (India, 2024) and Petrópolis (Brazil, 2022) were elevated (92nd and 89th percentile) but not exceptional,
+  Wayanad (India, 2024) and Petrópolis (Brazil, 2022) were elevated (97th and 87th percentile) but not exceptional,
   because ERA5 rainfall misses intense local storms. Rainfall input is the main bottleneck.
 
 ![Case studies](research/figures/case_studies.png)

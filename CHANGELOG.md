@@ -10,7 +10,7 @@
 - **Added:** a script to extract modelled groundwater depth and soil moisture from Google Earth Engine. Not run yet.
 - **Added:** a "Rebuild results" workflow, `research/data/README.md` with all sources and licences, and this changelog.
 - **Changed:** Research page statements about results are now generated from the results files, or were checked against them.
-- **Not yet updated:** the three case studies were scored with version 1.0. Running the "Rebuild results" workflow updates them.
+- **Updated:** the three case studies. Wayanad ranks higher than in 1.0 (97th percentile, was 92nd), Petrópolis slightly lower (87th, was 89th), and Atami is unchanged at the top.
 
 ## 1.0.0 (29 September 2026)
 

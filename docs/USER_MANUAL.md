@@ -66,8 +66,8 @@ The gauge shows the machine-learning model's risk index (0–100) for the select
 
 | Level | Index | Share of real landslides in this band during testing |
 | --- | --- | --- |
-| Low | 0–24 | 15% |
-| Moderate | 25–49 | 37% |
+| Low | 0–24 | 16% |
+| Moderate | 25–49 | 36% |
 | High | 50–74 | 59% |
 | Very high | 75–100 | 72% |
 
@@ -156,7 +156,7 @@ Key results it reports, from 5-fold spatial cross-validation:
 
 **[Parity tests](https://swapnil11801.github.io/landslide-early-warning/tests.html)** recompute 24 model predictions, terrain features for six places and slope-stability results for four cases in your browser and compare them with values from the Python research code. The page should end with “All 70 checks passed” after 30–90 seconds. The same checks also run automatically on GitHub after every push (the “Parity tests” badge in the README). They show that the app computes exactly what the research describes.
 
-**Out-of-sample case studies** (section 4.5 of the research page) hindcast three disasters that happened after the 2017 end of the training data: Wayanad (India, 2024), Petrópolis (Brazil, 2022) and Atami (Japan, 2021). Every day from 2015 to 2024 is scored at each place, and the disaster day is ranked against all of them. Atami was among the two highest-scoring days of the decade; Wayanad (92nd percentile) and Petrópolis (89th) were elevated but not exceptional, because ERA5 rainfall misses intense local storms. These scores come from version 1.0 of the model. Regenerate them with `python research/src/case_studies.py`.
+**Out-of-sample case studies** (section 4.5 of the research page) hindcast three disasters that happened after the 2017 end of the training data: Wayanad (India, 2024), Petrópolis (Brazil, 2022) and Atami (Japan, 2021). Every day from 2015 to 2024 is scored at each place, and the disaster day is ranked against all of them. Atami was among the two highest-scoring days of the decade; Wayanad (97th percentile) and Petrópolis (87th) were elevated but not exceptional, because ERA5 rainfall misses intense local storms. Regenerate them with `python research/src/case_studies.py`.
 
 **Faults and slower drainage** (section 4.6) tests whether distance to active faults, or rain stores that drain more slowly, improve the model. Neither gave a useful gain, so neither is used.
 
