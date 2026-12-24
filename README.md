@@ -53,7 +53,7 @@ Confidence intervals come from a cluster bootstrap over spatial blocks.
 - **Stable and even (new in v1.1).** Over 20 random spatial splits the AUC averaged 0.728 (range 0.723–0.733). It is similar in
   the United States (0.74), South Asia (0.74), Southeast Asia (0.72) and other countries (0.72).
 - **Faults and slower drainage (new in v1.1).** Distance to mapped active faults (GEM database) and slower-draining rain stores were tested
-  under the same spatial cross-validation. Neither gave a useful gain (−0.004 and +0.001 AUC), so neither is in the model.
+  under the same spatial cross-validation. Neither gave a useful gain (−0.004 and +0.002 AUC), so neither is in the model.
   Local structure (bedding, joints, minor faults), rock type and measured groundwater remain untested.
 - **Geomechanics.** An infinite-slope factor-of-safety model with a rainfall-driven water table and Monte Carlo
   reliability analysis (400 soil parameter sets) was also evaluated. Its water-table component alone matches the empirical
