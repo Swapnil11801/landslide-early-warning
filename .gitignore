@@ -4,6 +4,7 @@ research/data/tiles/
 research/data/rain_cache.jsonl
 research/data/points.json
 research/data/*.log
+research/data/gem_active_faults_harmonized.geojson
 __pycache__/
 .venv/
 .DS_Store

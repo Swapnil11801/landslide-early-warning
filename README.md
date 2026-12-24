@@ -28,9 +28,10 @@ It needs no backend and no API keys. The whole app is static files served by Git
 
 | Model | ROC-AUC (95% CI) | vs temporal controls | vs spatial controls |
 |---|---:|---:|---:|
-| **Gradient boosting (all features)** | **0.73** (0.71–0.75) | 0.81 | 0.64 |
+| **Gradient boosting (all features)** | **0.73** (0.71–0.75) | 0.81 | 0.65 |
+| Gradient boosting (v1.0, rainfall unconstrained) | 0.73 (0.71–0.75) | 0.81 | 0.64 |
 | Logistic regression (all features) | 0.72 (0.70–0.74) | 0.81 | 0.63 |
-| Gradient boosting (rainfall only) | 0.67 (0.65–0.68) | 0.82 | 0.51 |
+| Gradient boosting (rainfall only) | 0.68 (0.67–0.70) | 0.84 | 0.52 |
 | Gradient boosting (terrain only) | 0.60 (0.58–0.61) | 0.50 | 0.70 |
 | Guzzetti 2008 rainfall threshold | 0.68 (0.67–0.70) | 0.84 | 0.53 |
 | Mean slope only | 0.51 (0.49–0.52) | 0.50 | 0.52 |
@@ -43,15 +44,21 @@ The dataset contains 1,097 rain-triggered landslides from 72 countries with
 Confidence intervals come from a cluster bootstrap over spatial blocks.
 
 - **Data-driven model.** Combining terrain and rainfall beats either alone, and it beats the Guzzetti (2008) global rainfall
-  threshold on ROC-AUC. The difference is significant (95% CI +0.029 to +0.058).
-  At the threshold's own false-alarm rate, however, both catch a similar share of landslides (81% vs
+  threshold on ROC-AUC. The difference is significant (95% CI +0.035 to +0.060).
+  At the threshold's own false-alarm rate, however, both catch a similar share of landslides (83% vs
   80%).
+- **Physically consistent rainfall (new in v1.1).** More rain can no longer lower the score. In v1.0, adding 0–300 mm of rain lowered the
+  score at some point for 99.9% of cases and the risk level for 76%. The constraint fixes this with no loss of accuracy
+  (AUC 0.732 vs 0.728, difference not significant).
+- **Faults and slower drainage (new in v1.1).** Distance to mapped active faults (GEM database) and slower-draining rain stores were tested
+  under the same spatial cross-validation. Neither gave a useful gain (−0.002 and +0.001 AUC), so neither is in the model.
+  Local structure (bedding, joints, minor faults), rock type and measured groundwater remain untested.
 - **Geomechanics.** An infinite-slope factor-of-safety model with a rainfall-driven water table and Monte Carlo
   reliability analysis (400 soil parameter sets) was also evaluated. Its water-table component alone matches the empirical
   threshold, but its probability of failure is close to chance. The model underestimates slope angles (median
   19.9° at landslide sites on the ~76 m DEM) and depends mainly on cohesion (rank correlation
   +0.81), which is unknown at global scale. Physically based models need local geotechnical data.
-- **Out-of-sample case studies.** Three disasters after the training period were hindcast by scoring every day of
+- **Out-of-sample case studies (scored with v1.0, not yet recomputed).** Three disasters after the training period were hindcast by scoring every day of
   2015–2024 at the affected place. Atami (Japan, 2021) was among the two highest-scoring days of the decade.
   Wayanad (India, 2024) and Petrópolis (Brazil, 2022) were elevated (92nd and 89th percentile) but not exceptional,
   because ERA5 rainfall misses intense local storms. Rainfall input is the main bottleneck.
@@ -75,9 +82,13 @@ research/
   src/build_dataset.py   case-control dataset from NASA GLC + terrain + ERA5 rainfall
   src/slope_stability.py infinite-slope stability, reliability and sensitivity analysis
   src/case_studies.py    out-of-sample hindcasts of three post-2017 disasters
+  src/extra_predictors.py  do active faults or slower drainage improve the model?
+  src/earth_engine_features.py  groundwater depth and soil moisture from Earth Engine (not run yet)
   src/train.py           spatial CV, bootstrap CIs, baselines, physics, export to web/model/
   data/dataset.csv       the derived dataset (raw downloads are git-ignored)
   data/precip_30d.csv    the 30-day daily rainfall series behind each case
+  data/faults.csv        distance to active faults and fault length nearby, for each case
+  data/README.md         where every column comes from, with licences
   figures/               figures for the paper
 docs/USER_MANUAL.md      how to use the app, read the results and reproduce the research
 ```
@@ -88,6 +99,7 @@ docs/USER_MANUAL.md      how to use the app, read the results and reproduce the 
 pip install -r research/requirements.txt
 python research/src/build_dataset.py   # ~1 h: downloads the catalog, elevation tiles, ERA5 rainfall (cached, resumable)
 python research/src/train.py           # spatial CV + exports web/model/model.json and results.json
+python research/src/extra_predictors.py  # fault and drainage test (downloads the GEM fault database)
 python research/src/case_studies.py    # out-of-sample hindcasts (Wayanad, Petrópolis, Atami)
 python research/src/make_parity.py     # reference values for the parity tests
 node --test web/tests/parity.test.mjs  # browser code vs Python (model, slope stability)
@@ -96,12 +108,16 @@ python -m http.server -d web 8000      # then open http://localhost:8000
 
 ## Deploy
 
+The **Rebuild results** workflow (Actions tab, run by hand) repeats every step after the dataset build, commits the new results and redeploys.
+
 Every push to `main` that touches `web/` is deployed to GitHub Pages automatically by
 `.github/workflows/pages.yml`.
 
 ## Data sources and credits
 
 - NASA Global Landslide Catalog: Kirschbaum et al. (2010, 2015). NASA Open Data Portal.
+- Active faults: Styron, R., & Pagani, M. (2020). The GEM Global Active Faults Database. *Earthquake Spectra*, 36(1_suppl), 160–180.
+  [doi:10.1177/8755293020944182](https://doi.org/10.1177/8755293020944182). CC BY-SA 4.0, which also applies to `research/data/faults.csv`.
 - ERA5 reanalysis (Copernicus Climate Change Service) and weather forecasts, via [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Elevation: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), derived from SRTM, GMTED, ETOPO1 and national DEMs.
 - Basemaps: OpenTopoMap, Esri World Imagery and CARTO / OpenStreetMap contributors.
@@ -112,4 +128,4 @@ This is a research prototype and **not** an official warning service. In an emer
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Cite with [CITATION.cff](CITATION.cff).
+MIT for the code. See [LICENSE](LICENSE). Data keep the licences of their sources, listed in [research/data/README.md](research/data/README.md). Cite with [CITATION.cff](CITATION.cff).

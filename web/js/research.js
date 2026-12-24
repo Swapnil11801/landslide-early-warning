@@ -19,7 +19,11 @@ document.getElementById("theme").onclick = () => {
 
 const R = await (await fetch("model/results.json")).json();
 const C = await (await fetch("model/case_studies.json")).json();
+const X = await (await fetch("model/extra_predictors.json")).json();
+const YEAR = 2026; // year of this version, used in the citation
 const f2 = (v) => v.toFixed(2);
+const f3 = (v) => v.toFixed(3);
+const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(3);
 const pct = (v) => `${Math.round(v * 100)}%`;
 const MAIN = "Gradient boosting (all features)";
 const main = R.metrics[MAIN];
@@ -30,17 +34,21 @@ const ours = bin["This model (p ≥ 0.5)"], guz = bin["Guzzetti 2008 (exceeded)"
 const P = R.physics;
 const ci = (m) => `${f2(m.roc_auc_ci[0])}–${f2(m.roc_auc_ci[1])}`;
 const wet = R.metrics["Infinite slope: soil wetness only"], pfm = R.metrics["Infinite slope: probability of failure"];
+const V1 = "Gradient boosting (v1.0, rainfall unconstrained)", v1 = R.metrics[V1];
+const lr = R.metrics["Logistic regression (all features)"];
+const RC = R.rain_consistency["v1.0"];
+const mm = (v) => v.split(".").slice(0, 2).join(".");
 const topImp = R.importance.slice(0, 3).map((d) => d.label.replace(/ \(.*\)/, "").toLowerCase());
 
 function draw() {
   document.getElementById("paper").innerHTML = `
   <header>
-    <div class="kicker">Research note · v1.0 · ${new Date().getFullYear()}</div>
+    <div class="kicker">Research note · v${mm(R.version)} · ${YEAR}</div>
     <h1>SlopeWatch: explainable early warning of rainfall-triggered landslides from open global data</h1>
     <div class="authors">Swapnil Ray · <a href="${REPO}">source code &amp; data pipeline</a></div>
     <nav class="toc">
       <a href="#s1">1 Introduction</a><a href="#s2">2 Data</a><a href="#s3">3 Method</a>
-      <a href="#s4">4 Results</a><a href="#cases">4.5 Case studies</a><a href="#s5">5 Limitations</a><a href="#s6">6 Future work</a><a href="#refs">References</a>
+      <a href="#s4">4 Results</a><a href="#cases">4.5 Case studies</a><a href="#extra">4.6 Faults and drainage</a><a href="#s5">5 Limitations</a><a href="#s6">6 Future work</a><a href="#refs">References</a>
     </nav>
   </header>
 
@@ -55,13 +63,13 @@ function draw() {
     during training, a gradient-boosted tree model reached a ROC-AUC of <b>${f2(main.roc_auc)}</b> (95% CI ${ci(main)}). The widely used
     global rainfall intensity–duration threshold of Guzzetti et al. (2008) reached ${f2(gz.roc_auc)} (${ci(gz)}), a statistically
     significant difference.
-    Most of that gain comes from ranking the highest-risk cases better. At the threshold's own false-alarm rate,
+    Rainfall is constrained so that more rain can never lower the predicted risk. Most of the gain over the threshold comes from ranking the highest-risk cases better. At the threshold's own false-alarm rate,
     the two methods detect a similar share of landslides (${pct(R.matched.at_guzzetti_false_alarm_rate.hit_rate)} vs ${pct(guz.hit_rate)}).
-    The most informative predictors on held-out regions were ${topImp.join(", ")}. We also tested a physically based
+    The most informative predictors on held-out regions were ${topImp.join(", ").replace(/, ([^,]*)$/, " and $1")}. We also tested a physically based
     infinite-slope stability model with Monte Carlo reliability analysis. Its rainfall-driven water table alone matched the
     empirical threshold (AUC ${f2(wet.roc_auc)}), but its probability of failure was barely better than chance (${f2(pfm.roc_auc)}).
     Our diagnosis is that global elevation data underestimate slope angles and that cohesion is unknown at global scale.
-    In hindcasts of three disasters that occurred after the training period, the event day ranked in the top
+    In hindcasts of three disasters that occurred after the training period${C.model_version === R.version ? "" : ` (scored with model v${mm(C.model_version)})`}, the event day ranked in the top
     ${Math.ceil(100 - Math.min(...C.events.map((e) => e.event_day.p_percentile)))}% of all days at each site, but only one (${C.events.reduce((a, b) => (a.event_day.p_percentile > b.event_day.p_percentile ? a : b)).name.split(",")[0]})
     stood out clearly; reanalysis rainfall missed the intensity of the other two storms. The model runs entirely in a web browser,
     scores any point on Earth using live rainfall forecasts and explains each prediction.
@@ -82,7 +90,7 @@ function draw() {
   terrain. The same storm is harmless on a plain and dangerous on a steep, deeply incised slope. Global
   systems such as NASA's LHASA (Kirschbaum &amp; Stanley, 2018) combine both kinds of information but need
   specialised infrastructure.</p>
-  <p>This project asks three questions. <b>(Q1)</b> How well can openly available global data discriminate
+  <p>This project asks four questions. <b>(Q1)</b> How well can openly available global data discriminate
   landslide occurrence in space <i>and</i> time? <b>(Q2)</b> How much do terrain and antecedent rainfall
   each contribute? <b>(Q3)</b> Does a physically based slope-stability model add anything to a data-driven one?
   <b>(Q4)</b> Can such a model be delivered as a transparent, zero-install tool that
@@ -107,13 +115,16 @@ function draw() {
   <p><b>Rainfall.</b> Daily precipitation for the 30 days ending on the event day came from ERA5 reanalysis
   (Hersbach et al., 2020) via the Open-Meteo API. The features are rain on the day and 3-, 7- and
   30-day totals. We also included the <i>antecedent</i> total for days 8–30, a proxy for soil wetness.</p>
+  <p><b>Active faults (tested, not used in the final model).</b> Distance to the nearest active fault, and fault length within 25 and 50 km,
+  were computed from the GEM Global Active Faults Database (Styron &amp; Pagani, 2020; ${X.faults.n_faults.toLocaleString()} mapped faults). See §4.6.</p>
 
   <h2 id="s3">3 · Method</h2>
   <p>We trained a gradient-boosted decision-tree classifier (250 trees of depth 3, learning rate
-  0.05, row subsampling 0.8) on the ten features. We compared it with (i) logistic regression on
+  0.05, at least 20 cases per leaf) on the ten features. The five rainfall features carry a <b>monotonic constraint</b>: with everything else
+  equal, more rain can raise the predicted risk or leave it unchanged, but never lower it (§4.1). We compared it with (i) logistic regression on
   log-transformed features, (ii) the same model using only rainfall features and (iii) only terrain features,
   (iv) the Guzzetti et al. (2008) global intensity–duration threshold <i>I</i> = 2.20 <i>D</i><sup>−0.44</sup> applied to
-  1-, 3- and 7-day windows, and (v) mean slope alone.</p>
+  1-, 3- and 7-day windows, (v) mean slope alone, and (vi) version 1.0 of this model, which had no constraint on rainfall.</p>
   <p><b>Validation.</b> Landslides cluster in space, so a random train/test split leaks information between
   neighbouring events and inflates scores (Brenning, 2012). We therefore used <b>spatial cross-validation</b>.
   Each landslide and its two controls were assigned to a 5°×5° grid cell (${R.n_spatial_groups} cells in total),
@@ -158,8 +169,7 @@ function draw() {
   <h3>4.2 Which factors matter?</h3>
   <figure>${impSvg()}<figcaption><b>Figure 2.</b> Permutation importance on held-out regions, measured as the drop in out-of-fold ROC-AUC when a feature is shuffled (mean over five spatial folds).
   The rainfall features are strongly correlated with each other, so shuffling one of them understates how much rainfall matters as a group.</figcaption></figure>
-  <p>Terrain steepness in the neighbourhood (the steepest 10% and the mean slope within 1 km) ranked highest, followed by
-  3- and 7-day rainfall. Slope at the exact catalogue point mattered less than neighbourhood slope. This is consistent
+  <p>The steepest 10% of slopes within 1 km ranked highest, followed by ${R.importance.slice(1, 4).map((d) => d.label.replace(/ \(.*\)/, "").toLowerCase()).join(", ").replace(/, ([^,]*)$/, " and $1")}. Slope at the exact catalogue point mattered less than neighbourhood slope. This is consistent
   with catalogue positions being uncertain by up to 5 km.</p>
 
   <h3>4.3 Physically based slope stability</h3>
@@ -212,6 +222,7 @@ function draw() {
   <p>The catalogue ends in ${R.date_range[1].slice(0, 4)}, so disasters after that are a genuine out-of-sample test. For three
   well-documented events we scored <i>every day</i> from ${C.window[0].slice(0, 4)} to ${C.window[1].slice(0, 4)}
   (${C.events[0].days_scored.toLocaleString()} days) at the affected settlement, using ERA5 rainfall exactly as in training.
+  ${C.model_version === R.version ? "" : `<b>These scores come from model v${mm(C.model_version)} and have not yet been recomputed with v${mm(R.version)}.</b>`}
   The question is not whether the score crossed 50% but how unusual the disaster day was at that place.
   Because failures often happen at night after a day of rain, we use the higher of the event day and the day before.</p>
   <div class="table-wrap"><table>
@@ -232,6 +243,17 @@ function draw() {
   Rainfall input, not the terrain model, is the main bottleneck: gauge-corrected or radar rainfall would be the first upgrade.
   Three events are anecdotes, not a validation; a systematic hindcast against a post-2017 inventory is listed as future work.</p>
 
+  <h3 id="extra">4.6 Do faults or slower drainage add information?</h3>
+  <p>Geological structure and groundwater also influence where slopes fail. We tested two groups of extra predictors that can be derived
+  from open data, using the same model, folds and spatial blocks. <i>Active faults</i> are described in Section 2. <i>Slow drainage</i> holds the
+  30-day rainfall in stores that empty over 10 and 20 days, a rough stand-in for deeper water and not a groundwater measurement.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Features</th><th class="num">ROC-AUC</th><th class="num">Change (95% CI)</th><th class="num">AUC vs spatial controls</th></tr></thead>
+    <tbody>${extraRows(X.results)}
+    <tr><td colspan="4"><b>Without countries missing from the fault database</b> (${X.covered_only.n_landslides} landslides)</td></tr>${extraRows(X.covered_only.results)}</tbody>
+  </table></div>
+  <p>${extraText()}</p>
+
   <h2 id="s5">5 · Limitations</h2>
   <ul>
     <li><b>Reporting bias.</b> The GLC is compiled mainly from English-language media, so it over-represents
@@ -244,7 +266,9 @@ function draw() {
       rainfall. Systematic differences between the two may shift scores.</li>
     <li><b>Physics parameters.</b> The slope-stability model uses textbook soil properties and a simple linear-reservoir
       water table rather than site investigations or a full unsaturated-flow model.</li>
-    <li><b>Missing predictors.</b> Lithology, soil depth, land cover, deforestation, road cuts and earthquakes are not included.</li>
+    <li><b>Missing predictors.</b> Lithology, groundwater depth, soil depth, land cover, deforestation, road cuts and earthquakes are not included.
+      Active faults were tested (§4.6), but bedding, joints and minor faults are not in any global dataset.</li>
+    <li><b>Monotonic rainfall.</b> The constraint is a physical assumption. It cannot represent sites where past storms have already removed the loose soil.</li>
     <li><b>Not operational.</b> This is a research prototype and must not replace official warnings.</li>
   </ul>
 
@@ -252,7 +276,9 @@ function draw() {
   <ul>
     <li>A systematic hindcast against a post-2017 landslide inventory, extending the three case studies in §4.5, and a test with gauge-corrected
       (e.g. GPM IMERG Final, MSWEP) or radar rainfall in place of ERA5.</li>
-    <li>Add soil moisture (SMAP, ERA5-Land), lithology and land-cover predictors, and quantify each one's gain.</li>
+    <li>Test modelled water-table depth (GLOBGM), soil moisture (ERA5-Land), lithology (GLiM) and land cover in the same way as in §4.6. An extraction
+      script for the first two is in the repository but has not been run yet.</li>
+    <li>Repeat the structural test in one well-mapped region with local geological maps (rock type, bedding, faults).</li>
     <li>Compare with NASA LHASA, the operational global system.</li>
     <li>Run the slope-stability model with high-resolution elevation data (e.g. 1–5 m lidar) and local soil data, and back-analyse
       the mobilised strength at known failures to calibrate c′ and φ′ regionally.</li>
@@ -262,12 +288,14 @@ function draw() {
 
   <h2>Reproducibility</h2>
   <p>All code, the derived dataset and figures are in the <a href="${REPO}">GitHub repository</a>. Running
-  <code>python research/src/build_dataset.py</code>, <code>python research/src/train.py</code> and
+  <code>python research/src/build_dataset.py</code>, <code>python research/src/train.py</code>,
+  <code>python research/src/extra_predictors.py</code> and
   <code>python research/src/case_studies.py</code> regenerates every number on this page.</p>
   <pre class="cite">@software{slopewatch,
   title  = {SlopeWatch: explainable early warning of rainfall-triggered landslides from open global data},
   author = {Ray, Swapnil},
-  year   = {${new Date().getFullYear()}},
+  version = {${R.version}},
+  year   = {${YEAR}},
   url    = {${REPO}}
 }</pre>
 
@@ -288,6 +316,7 @@ function draw() {
     <li>Montgomery, D. R., &amp; Dietrich, W. E. (1994). A physically based model for the topographic control on shallow landsliding. <i>Water Resources Research</i>, 30(4), 1153–1171.</li>
     <li>Saabas, A. (2014). Interpreting random forests. Blog post, datadive.net.</li>
     <li>Skempton, A. W., &amp; DeLory, F. A. (1957). Stability of natural slopes in London Clay. <i>Proc. 4th Int. Conf. on Soil Mechanics and Foundation Engineering</i>, London, 2, 378–381.</li>
+    <li>Styron, R., &amp; Pagani, M. (2020). The GEM Global Active Faults Database. <i>Earthquake Spectra</i>, 36(1_suppl), 160–180. <a href="https://doi.org/10.1177/8755293020944182">doi:10.1177/8755293020944182</a>. Data licensed CC BY-SA 4.0.</li>
   </ul>`;
 }
 
@@ -300,14 +329,35 @@ function resultsText() {
     <i>spatial</i> controls (${f2(rain.auc_vs_spatial)}), because a landslide and its spatial control share the same regional storm. Terrain shows the
     opposite pattern (${f2(ter.auc_vs_spatial)} vs spatial controls, and exactly 0.50 vs temporal controls, since terrain does not change between days, which is a
     useful sanity check). The combined model keeps most of both (${f2(main.auc_vs_temporal)} and ${f2(main.auc_vs_spatial)}).
-    Two results are worth stating plainly. First, on the temporal task alone the simple Guzzetti threshold (${f2(gz.auc_vs_temporal)}) slightly
-    <i>beats</i> every learned model, which suggests the physically motivated intensity–duration form captures rainfall timing well.
-    Second, adding the Guzzetti exceedance ratio as an eleventh feature did not improve the model (+0.002 AUC), so we kept the simpler model.
+    Two results are worth stating plainly. First, on the temporal task alone the simple Guzzetti threshold (${f2(gz.auc_vs_temporal)}) does as well as the rainfall-only model and
+    <i>better</i> than the combined one, which suggests the physically motivated intensity–duration form captures rainfall timing well.
+    Second, adding the Guzzetti exceedance ratio as an eleventh feature did not improve the model (change in AUC ${Math.abs(R.guzzetti_feature_gain) < 0.001 ? "below 0.001" : signed(R.guzzetti_feature_gain)}), so we kept the simpler model.
     The combined model's advantage over the Guzzetti threshold is statistically significant (difference in AUC, 95% CI
-    ${f2(gz.diff_vs_main_ci[0])} to ${f2(gz.diff_vs_main_ci[1])}), but its advantage over logistic regression is not
-    (${f2(R.metrics["Logistic regression (all features)"].diff_vs_main_ci[0])} to ${f2(R.metrics["Logistic regression (all features)"].diff_vs_main_ci[1])}),
+    ${f2(gz.diff_vs_main_ci[0])} to ${f2(gz.diff_vs_main_ci[1])}), and its advantage over logistic regression is small
+    ${lr.diff_vs_main_ci[0] > 0 ? "and only just significant" : "and not significant"} (${f3(lr.diff_vs_main_ci[0])} to ${f3(lr.diff_vs_main_ci[1])}),
     so a simple, fully interpretable model does almost as well. Overall discrimination is moderate. An AUC of ${f2(main.roc_auc)} is useful for ranking risk but far from a perfect forecast. That is expected
-    given coarse rainfall data and a noisy, news-based inventory (Section 5).`;
+    given coarse rainfall data and a noisy, news-based inventory (Section 5).</p>
+    <p><b>Why rainfall is constrained.</b> Version 1.0 had no such rule, and it behaved in a physically wrong way. When we added
+    0–300 mm of rain to each case, as the app's what-if slider does, its score fell at some point in ${(RC.share_score_falls * 100).toFixed(1)}% of cases
+    (median largest fall ${f2(RC.median_largest_fall)}), and the risk level dropped in ${pct(RC.share_band_falls)}. With the constraint this
+    never happens, and accuracy did not suffer: AUC ${f3(main.roc_auc)} against ${f3(v1.roc_auc)}. That difference is
+    ${v1.diff_vs_main_ci[0] > 0 ? "significant" : "not significant"} (95% CI ${signed(v1.diff_vs_main_ci[0])} to ${signed(v1.diff_vs_main_ci[1])}), so the benefit is consistency, not accuracy.`;
+}
+
+function extraRows(res) {
+  return Object.entries(res).map(([k, m], i) => `<tr><td>${k}</td><td class="num">${f3(m.roc_auc)}</td>
+    <td class="num">${i ? `${signed(m.gain)} <span class="tiny">(${signed(m.gain_ci[0])} to ${signed(m.gain_ci[1])})</span>` : "–"}</td>
+    <td class="num">${f3(m.auc_vs_spatial)}</td></tr>`).join("");
+}
+
+function extraText() {
+  const d = X.faults.median_km, added = Object.entries(X.results).slice(1);
+  const best = Math.max(...added.map(([, m]) => m.gain));
+  return `${best < 0.005 ? "Neither group gave a useful gain, so neither is in the final model." : `The largest gain was ${signed(best)}.`}
+    Landslides were no closer to a mapped active fault than their spatial controls (median ${d.landslide.toFixed(0)} and ${d.spatial_control.toFixed(0)} km).
+    This does not mean that structure is unimportant. The database holds only faults active enough to matter for earthquakes, landslide positions are
+    uncertain by up to 5 km, and the controls lie within 10–80 km, often in the same tectonic setting. Bedding, joints and local faults,
+    which control many failures, need local geological maps.`;
 }
 
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();

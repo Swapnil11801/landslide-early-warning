@@ -138,7 +138,7 @@ def main():
               f"({e['guzzetti_percentile']}th pct), Pf={e['pf']} | r1={e['r1']} r3={e['r3']} r7={e['r7']} mm, "
               f"{r['days_per_year_at_or_above']} days/yr as high")
         results.append(r)
-    json.dump({"window": [START, END], "events": results}, open(os.path.join(WEB, "case_studies.json"), "w"), indent=1)
+    json.dump({"window": [START, END], "model_version": model["version"], "events": results}, open(os.path.join(WEB, "case_studies.json"), "w"), indent=1)
     figure(results)
 
 

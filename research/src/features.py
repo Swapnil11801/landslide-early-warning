@@ -4,6 +4,10 @@ TERRAIN_FEATURES = ["elev", "slope", "slope_mean_1km", "slope_p90_1km", "relief_
 RAIN_FEATURES = ["r1", "r3", "r7", "r30", "ante"]
 FEATURES = TERRAIN_FEATURES + RAIN_FEATURES
 
+# More rain can never make a rainfall-triggered landslide less likely, so the model may only
+# respond upwards (+1) to every rainfall feature. Terrain is unconstrained (0).
+MONOTONE = {f: 1 for f in RAIN_FEATURES}
+
 LABELS = {
     "elev": "Elevation (m)",
     "slope": "Slope at point (°)",

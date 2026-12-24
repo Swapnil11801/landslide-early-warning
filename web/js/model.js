@@ -1,5 +1,6 @@
 // Gradient-boosted tree inference with per-feature attributions (Saabas path method).
 // The model is trained by research/src/train.py and exported to model/model.json.
+// Its trees are constrained so that more rain can never lower the score.
 
 let MODEL = null;
 
@@ -20,7 +21,7 @@ export function rainFeatures(p) {
 
 /** Returns { p, band, contributions: {feature: logOdds}, base } */
 export function predict(feat) {
-  const x = MODEL.features.map((f) => Math.fround(feat[f])); // sklearn trees compare in float32
+  const x = MODEL.features.map((f) => feat[f]);
   const contrib = Object.fromEntries(MODEL.features.map((f) => [f, 0]));
   let raw = MODEL.init;
   let base = MODEL.init;

@@ -1,0 +1,93 @@
+{
+ "results": {
+  "Current model": {
+   "roc_auc": 0.7322,
+   "pr_auc": 0.5693,
+   "auc_vs_temporal": 0.8117,
+   "auc_vs_spatial": 0.6509,
+   "roc_auc_ci": [
+    0.711,
+    0.751
+   ],
+   "gain": 0.0,
+   "gain_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "+ active faults": {
+   "roc_auc": 0.7298,
+   "pr_auc": 0.5682,
+   "auc_vs_temporal": 0.8157,
+   "auc_vs_spatial": 0.642,
+   "roc_auc_ci": [
+    0.708,
+    0.748
+   ],
+   "gain": -0.0024,
+   "gain_ci": [
+    -0.008,
+    0.002
+   ]
+  },
+  "+ slow drainage": {
+   "roc_auc": 0.7335,
+   "pr_auc": 0.5678,
+   "auc_vs_temporal": 0.8131,
+   "auc_vs_spatial": 0.6522,
+   "roc_auc_ci": [
+    0.712,
+    0.753
+   ],
+   "gain": 0.0013,
+   "gain_ci": [
+    0.0,
+    0.003
+   ]
+  }
+ },
+ "covered_only": {
+  "n_landslides": 956,
+  "results": {
+   "Current model": {
+    "roc_auc": 0.7414,
+    "pr_auc": 0.5834,
+    "auc_vs_temporal": 0.8186,
+    "auc_vs_spatial": 0.6625,
+    "roc_auc_ci": [
+     0.718,
+     0.761
+    ],
+    "gain": 0.0,
+    "gain_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "+ active faults": {
+    "roc_auc": 0.7321,
+    "pr_auc": 0.5759,
+    "auc_vs_temporal": 0.8153,
+    "auc_vs_spatial": 0.6471,
+    "roc_auc_ci": [
+     0.709,
+     0.753
+    ],
+    "gain": -0.0093,
+    "gain_ci": [
+     -0.015,
+     -0.004
+    ]
+   }
+  }
+ },
+ "faults": {
+  "n_faults": 13696,
+  "median_km": {
+   "landslide": 31.6,
+   "spatial_control": 31.8,
+   "temporal_control": 31.6
+  },
+  "commit": "5681650"
+ }
+}

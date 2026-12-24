@@ -1,0 +1,43 @@
+# Retrains the model and regenerates every number on the Research page, then commits the
+# results and redeploys the site. Start it by hand: Actions > Rebuild results > Run workflow.
+name: Rebuild results
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: rebuild
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install -r research/requirements.txt
+      - run: python research/src/train.py
+      - run: python research/src/extra_predictors.py
+      - run: python research/src/case_studies.py
+      - run: python research/src/make_parity.py
+      - run: node --test web/tests/parity.test.mjs
+      - name: Commit and redeploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/model research/figures research/data/faults.csv
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Rebuild results"
+          git push
+          gh workflow run pages.yml --ref "$GITHUB_REF_NAME"

@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from sklearn.ensemble import GradientBoostingClassifier  # noqa: E402
+from sklearn.ensemble import GradientBoostingClassifier, HistGradientBoostingClassifier  # noqa: E402
 from sklearn.inspection import permutation_importance  # noqa: E402
 from sklearn.linear_model import LogisticRegression  # noqa: E402
 from sklearn.metrics import (average_precision_score, brier_score_loss,  # noqa: E402
@@ -25,7 +25,7 @@ from sklearn.pipeline import make_pipeline  # noqa: E402
 from sklearn.preprocessing import FunctionTransformer, StandardScaler  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(__file__))
-from features import FEATURES, LABELS, RAIN_FEATURES, TERRAIN_FEATURES  # noqa: E402
+from features import FEATURES, LABELS, MONOTONE, RAIN_FEATURES, TERRAIN_FEATURES  # noqa: E402
 import slope_stability as ss  # noqa: E402
 from scipy.stats import spearmanr  # noqa: E402
 
@@ -35,16 +35,27 @@ DATA = os.path.join(HERE, "..", "data")
 FIG = os.path.join(HERE, "..", "figures")
 WEB = os.path.join(ROOT, "web", "model")
 SEED = 42
-GBM_PARAMS = dict(n_estimators=250, learning_rate=0.05, max_depth=3,
-                  subsample=0.8, min_samples_leaf=20, random_state=SEED)
+MODEL_VERSION = "1.1.0"
+# same size of model as v1.0 (250 trees, depth 3, learning rate 0.05, 20 cases per leaf)
+GBM_PARAMS = dict(max_iter=250, learning_rate=0.05, max_depth=3, max_leaf_nodes=None,
+                  min_samples_leaf=20, early_stopping=False, random_state=SEED)
+V1_PARAMS = dict(n_estimators=250, learning_rate=0.05, max_depth=3,
+                 subsample=0.8, min_samples_leaf=20, random_state=SEED)
 RISK_BANDS = [0.25, 0.5, 0.75]  # Low | Moderate | High | Very high
 
 
-def gbm():
-    return GradientBoostingClassifier(**GBM_PARAMS)
+def gbm(cols, seed=SEED):
+    """Gradient boosting in which rainfall can only raise the risk (see features.MONOTONE)."""
+    return HistGradientBoostingClassifier(**{**GBM_PARAMS, "random_state": seed},
+                                          monotonic_cst=[MONOTONE.get(c, 0) for c in cols])
 
 
-def logreg():
+def gbm_v1(cols):
+    """The unconstrained model of SlopeWatch v1.0, kept for comparison."""
+    return GradientBoostingClassifier(**V1_PARAMS)
+
+
+def logreg(cols):
     return make_pipeline(FunctionTransformer(lambda X: np.log1p(np.clip(X, 0, None))), StandardScaler(),
                          LogisticRegression(max_iter=2000))
 
@@ -70,7 +81,7 @@ def spatial_groups(df):
 def cross_validate(df, make_model, cols, groups, k=5):
     oof = np.zeros(len(df))
     for tr, te in GroupKFold(n_splits=k).split(df, df.label, groups):
-        m = make_model().fit(df.iloc[tr][cols], df.iloc[tr].label)
+        m = make_model(cols).fit(df.iloc[tr][cols], df.iloc[tr].label)
         oof[te] = m.predict_proba(df.iloc[te][cols])[:, 1]
     return oof
 
@@ -120,30 +131,45 @@ def physics(df):
     return out, smp
 
 
+def rain_consistency(model, df, step=5, top=300):
+    """How often does adding rain on the day *lower* a model's score? (It never should.)
+    Repeats the app's what-if slider, 0-300 mm in 5 mm steps, for every case in the dataset."""
+    runs = []
+    for x in range(0, top + 1, step):
+        X = df[FEATURES].copy()
+        X[["r1", "r3", "r7", "r30"]] += x
+        runs.append(model.predict_proba(X)[:, 1])
+    P = np.array(runs)
+    drop = (np.maximum.accumulate(P, axis=0) - P).max(axis=0)
+    B = np.digitize(P, RISK_BANDS)
+    return {"share_score_falls": round(float((drop > 1e-9).mean()), 3),
+            "share_band_falls": round(float(((np.maximum.accumulate(B, axis=0) - B).max(axis=0) > 0).mean()), 3),
+            "median_largest_fall": round(float(np.median(drop)), 3)}
+
+
 # ---------------------------------------------------------------- export ---
-def export_tree(est, lr):
-    t = est.tree_
-    n = t.node_count
-    val = np.zeros(n)
-    w = t.weighted_n_node_samples
-    # leaf values are the Newton-step outputs; propagate weighted means upward so that
-    # every internal node carries a consistent expected value (for per-feature attribution)
-    for i in reversed(range(n)):
-        if t.children_left[i] == -1:
-            val[i] = t.value[i][0][0]
-    for i in reversed(range(n)):
-        l, r = t.children_left[i], t.children_right[i]
-        if l != -1:
+def export_tree(predictor):
+    """One tree of the scikit-learn histogram model as plain arrays (learning rate already applied)."""
+    t = predictor.nodes
+    leaf = t["is_leaf"].astype(bool)
+    left = np.where(leaf, -1, t["left"].astype(int))
+    right = np.where(leaf, -1, t["right"].astype(int))
+    val, w = t["value"].astype(float).copy(), t["count"].astype(float)
+    # propagate case-weighted means upward so that every internal node carries a consistent
+    # expected value (for per-feature attribution); children always come after their parent
+    for i in reversed(range(len(t))):
+        if left[i] != -1:
+            l, r = left[i], right[i]
             val[i] = (val[l] * w[l] + val[r] * w[r]) / (w[l] + w[r])
-    return {"f": t.feature.tolist(), "t": [float(x) for x in t.threshold],
-            "l": t.children_left.tolist(), "r": t.children_right.tolist(),
-            "v": [round(float(x * lr), 7) for x in val]}
+    return {"f": np.where(leaf, -1, t["feature_idx"].astype(int)).tolist(),
+            "t": [0.0 if q else float(x) for q, x in zip(leaf, t["num_threshold"])],
+            "l": left.tolist(), "r": right.tolist(), "v": [round(float(x), 7) for x in val]}
 
 
 def js_like_predict(model_json, X):
     """Re-implementation of web/js/model.js used to verify the export is exact."""
     out = []
-    for row in np.asarray(X, dtype=np.float32).astype(float):  # sklearn trees compare in float32
+    for row in np.asarray(X, dtype=float):
         raw = model_json["init"]
         for tr in model_json["trees"]:
             i = 0
@@ -169,6 +195,7 @@ def main():
     df = pd.concat([df, phys[["pf", "fs", "wetness", "dfs"]]], axis=1)
     scores = {
         "Gradient boosting (all features)": cross_validate(df, gbm, FEATURES, groups),
+        "Gradient boosting (v1.0, rainfall unconstrained)": cross_validate(df, gbm_v1, FEATURES, groups),
         "Logistic regression (all features)": cross_validate(df, logreg, FEATURES, groups),
         "Gradient boosting (rainfall only)": cross_validate(df, gbm, RAIN_FEATURES, groups),
         "Gradient boosting (terrain only)": cross_validate(df, gbm, TERRAIN_FEATURES, groups),
@@ -193,6 +220,10 @@ def main():
     for label, extra in (("+ P(FS<1) and FS", ["pf", "fs"]), ("+ soil wetness and drop in FS", ["wetness", "dfs"])):
         hybrid[label] = metrics(y, cross_validate(df, gbm, FEATURES + extra, groups), kind)
     print("hybrid", hybrid)
+    df["guzzetti"] = scores["Guzzetti 2008 rainfall threshold"]
+    with_gz = metrics(y, cross_validate(df, gbm, FEATURES + ["guzzetti"], groups), kind)
+    guzzetti_gain = round(with_gz["roc_auc"] - table["Gradient boosting (all features)"]["roc_auc"], 4)
+    print("gain from adding the Guzzetti ratio as a feature:", guzzetti_gain)
 
     # physics diagnostics + sensitivity (rank correlation of each soil parameter with FS
     # for a representative steep, wet slope: 35 degrees, 150 mm stored water)
@@ -253,30 +284,35 @@ def main():
         curves[name] = {"fpr": np.round(fpr[idx], 4).tolist(), "tpr": np.round(tpr[idx], 4).tolist()}
 
     # final model on all data
-    model = gbm().fit(df[FEATURES], y)
+    model = gbm(FEATURES).fit(df[FEATURES], y)
+    consistency = {"v1.0": rain_consistency(gbm_v1(FEATURES).fit(df[FEATURES], y), df),
+                   MODEL_VERSION: rain_consistency(model, df)}
+    print("rain consistency", consistency)
+    assert consistency[MODEL_VERSION]["share_score_falls"] == 0
     # importance measured on held-out regions only (mean over the 5 spatial folds)
     imps = []
     for tr, te in GroupKFold(n_splits=5).split(df, y, groups):
-        m = gbm().fit(df.iloc[tr][FEATURES], y[tr])
+        m = gbm(FEATURES).fit(df.iloc[tr][FEATURES], y[tr])
         imps.append(permutation_importance(m, df.iloc[te][FEATURES], y[te], scoring="roc_auc",
                                            n_repeats=10, random_state=SEED).importances_mean)
     importance = sorted(({"feature": f, "label": LABELS[f], "importance": round(float(v), 4)}
                          for f, v in zip(FEATURES, np.mean(imps, axis=0))),
                         key=lambda d: -d["importance"])
 
-    prior = float(model.init_.class_prior_[1])
-    mj = {"features": FEATURES, "labels": LABELS, "init": math.log(prior / (1 - prior)),
-          "trees": [export_tree(e[0], model.learning_rate) for e in model.estimators_],
-          "risk_bands": RISK_BANDS, "params": GBM_PARAMS}
-    chk = js_like_predict(mj, df[FEATURES].values[:500])
-    err = np.abs(chk - model.predict_proba(df[FEATURES].iloc[:500])[:, 1]).max()
+    mj = {"version": MODEL_VERSION, "features": FEATURES, "labels": LABELS,
+          "init": float(np.ravel(model._baseline_prediction)[0]),
+          "trees": [export_tree(it[0]) for it in model._predictors],
+          "risk_bands": RISK_BANDS, "params": {**GBM_PARAMS, "monotone_increasing": sorted(MONOTONE)}}
+    chk = js_like_predict(mj, df[FEATURES].values)
+    err = np.abs(chk - model.predict_proba(df[FEATURES])[:, 1]).max()
     print(f"export check max |diff| = {err:.2e}")
-    assert err < 1e-4
+    assert err < 1e-5
     json.dump(mj, open(os.path.join(WEB, "model.json"), "w"), separators=(",", ":"))
 
     # descriptive stats for the paper
     desc = (df.groupby("kind")[FEATURES].median().round(1).T)
     results = {
+        "version": MODEL_VERSION, "rain_consistency": consistency, "guzzetti_feature_gain": guzzetti_gain,
         "n": {k: int(v) for k, v in df.kind.value_counts().items()},
         "n_countries": int(df[df.label == 1].country.nunique()),
         "n_spatial_groups": int(len(set(groups))),
