@@ -86,6 +86,7 @@ research/
   src/case_studies.py    out-of-sample hindcasts of three post-2017 disasters
   src/extra_predictors.py  do active faults or slower drainage improve the model?
   src/earth_engine_features.py  groundwater depth and soil moisture from Earth Engine (not run yet)
+  earth_engine.ipynb     the same extraction, ready to run in Google Colab
   src/train.py           spatial CV, bootstrap CIs, baselines, physics, export to web/model/
   data/dataset.csv       the derived dataset (raw downloads are git-ignored)
   data/precip_30d.csv    the 30-day daily rainfall series behind each case

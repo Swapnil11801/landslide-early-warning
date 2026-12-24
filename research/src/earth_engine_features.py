@@ -5,7 +5,7 @@
   sm_0_28cm, sm_28_100cm,     volumetric soil water on the day BEFORE the case (ERA5-Land, ~11 km), so that
   sm_100_289cm                rain on the day itself is not counted twice.
 
-Needs an Earth Engine account and a Google Cloud project registered for it:
+Easiest: open research/earth_engine.ipynb in Google Colab and press run. On your own computer:
     pip install earthengine-api
     earthengine authenticate
     python research/src/earth_engine_features.py --project YOUR_PROJECT_ID
@@ -44,23 +44,38 @@ def sample(ee, rows):
     return [ft["properties"] for ft in pts.map(one).getInfo()["features"]]
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--project", required=True, help="Google Cloud project registered for Earth Engine")
-    args = ap.parse_args()
+def sample_safely(ee, rows):
+    """Split a chunk that is too heavy (time-out or memory limit) into halves."""
+    try:
+        return sample(ee, rows)
+    except ee.EEException as e:
+        busy = any(w in str(e).lower() for w in ("timed out", "memory", "too many", "too large"))
+        if not busy or len(rows) < 10:
+            raise
+        half = len(rows) // 2
+        return sample_safely(ee, rows.iloc[:half]) + sample_safely(ee, rows.iloc[half:])
+
+
+def run(project):
+    """Sample every case and return the path of the finished table. Can be stopped and started again."""
     import ee
-    ee.Initialize(project=args.project)
+    ee.Initialize(project=project)
     df = pd.read_csv(os.path.join(DATA, "dataset.csv"), dtype={"id": str})
     out = os.path.join(DATA, "earth_engine.csv")
     got = pd.read_csv(out, dtype={"id": str}) if os.path.exists(out) else pd.DataFrame(columns=["id"] + COLUMNS)
     todo = df[~df.id.isin(got.id)]  # resumable: finished chunks are kept
     for k in range(0, len(todo), CHUNK):
-        part = pd.DataFrame(sample(ee, todo.iloc[k:k + CHUNK])).reindex(columns=["id"] + COLUMNS)
+        part = pd.DataFrame(sample_safely(ee, todo.iloc[k:k + CHUNK])).reindex(columns=["id"] + COLUMNS)
         got = part if got.empty else pd.concat([got, part], ignore_index=True)
         got.to_csv(out, index=False)
-        print(f"{len(got)}/{len(df)} cases")
-    print(got[COLUMNS].describe().round(3))
+        print(f"{len(got)}/{len(df)} cases", flush=True)
+    print(got[COLUMNS].astype(float).describe().round(3))
+    print("share of cases with a value:")
+    print(got[COLUMNS].notna().mean().round(3))
+    return out
 
 
 if __name__ == "__main__":
-    main()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--project", required=True, help="Google Cloud project registered for Earth Engine")
+    run(ap.parse_args().project)
